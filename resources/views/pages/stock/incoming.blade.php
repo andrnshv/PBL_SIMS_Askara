@@ -97,7 +97,8 @@
         @if ($po)
             <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-800">
                 Penerimaan ini berdasarkan <span class="font-semibold">{{ $po->po_number }}</span>.
-                Hanya varian di PO yang bisa diterima, dan jumlah tidak boleh melebihi sisa pesanan.
+                Hanya varian di PO yang bisa diterima. Jika jumlah melebihi sisa pesanan (kelebihan kirim),
+                isi kolom Catatan penerimaan sebagai penjelasan.
             </div>
         @endif
 
@@ -380,8 +381,7 @@
                                             :name="`items[${idx}][qty]`"
                                             placeholder="0"
                                             class="h-10 w-full min-w-0 rounded-l-md border bg-white px-3 text-xs outline-none focus:border-[#4C8DF6]"
-                                            :max="r.po ? r.po.remaining : null"
-                                            :class="(r.qty !== '' && (Number(r.qty) < 1 || (r.po && Number(r.qty) > r.po.remaining))) ? 'border-red-400' : 'border-slate-200'"
+                                                                                        :class="(r.qty !== '' && Number(r.qty) < 1) ? 'border-red-400' : 'border-slate-200'"
                                         >
 
                                         <span
@@ -389,6 +389,12 @@
                                             x-text="r.unit"
                                         ></span>
                                     </div>
+                                    <p
+                                        x-show="r.po && Number(r.qty) > r.po.remaining"
+                                        x-cloak
+                                        class="mt-1 w-[150px] text-[10px] font-semibold text-amber-600"
+                                        x-text="`Lebih ${fmt(Number(r.qty) - r.po.remaining)} ${r.unit} dari sisa PO`"
+                                    ></p>
                                 </td>
 
                                 <td
@@ -661,13 +667,10 @@
                 return this.rows.length > 0 &&
                     this.rows.every(row => {
                         const qty = Number(row.qty);
-                        // Mode PO: jumlah tidak boleh melebihi sisa pesanan.
-                        const withinPo = !row.po || qty <= row.po.remaining;
 
                         return row.qty !== '' &&
                             Number.isInteger(qty) &&
-                            qty > 0 &&
-                            withinPo;
+                            qty > 0;
                     });
             },
 

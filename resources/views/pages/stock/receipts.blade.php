@@ -76,6 +76,11 @@
                             <tr class="border-b border-slate-100 hover:bg-slate-50/70">
                                 <td class="px-5 py-4">
                                     <p class="font-bold text-[#0A1E45]">{{ $r->receipt_no }}</p>
+                                    @if ($r->status === 'voided')
+                                        <span class="mt-1 inline-block rounded bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-600">
+                                            Dibatalkan
+                                        </span>
+                                    @endif
                                     <p class="mt-1 text-slate-500">
                                         {{ \Carbon\Carbon::parse($r->receipt_date)->locale('id')->translatedFormat('d M Y') }}
                                     </p>

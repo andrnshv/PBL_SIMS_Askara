@@ -223,6 +223,11 @@ Route::middleware(['auth', 'role:staff_gudang,staff_pembelian'])->group(function
         ->whereNumber('id')
         ->name('stock.receipts.export.pdf');
 
+    
+    Route::post('/stock/receipts/{id}/void', [StockInController::class, 'void'])
+        ->whereNumber('id')
+        ->name('stock.receipts.void');
+
     Route::get('/goods-receipts', [StockInController::class, 'index'])
         ->name('goods-receipts.index');
 });

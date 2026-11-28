@@ -218,7 +218,7 @@ class PurchaseOrderController extends Controller
             ->where('purchase_order_id', $id)
             ->orderByDesc('receipt_date')
             ->orderByDesc('id')
-            ->get(['id', 'receipt_no', 'receipt_date', 'delivery_ref']);
+            ->get(['id', 'receipt_no', 'receipt_date', 'delivery_ref', 'status']);
 
         return view('pages.purchase-orders.show', [
             'po' => $po,
