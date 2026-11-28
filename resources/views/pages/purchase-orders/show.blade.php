@@ -167,6 +167,9 @@
                        class="font-semibold text-[#4C8DF6] hover:underline">{{ $r->receipt_no }}</a>
                     · {{ $fmt($r->receipt_date) }}
                     @if ($r->delivery_ref) · Surat jalan {{ $r->delivery_ref }} @endif
+                    @if ($r->status === 'voided')
+                        · <span class="font-semibold text-red-500">Dibatalkan</span>
+                    @endif
                 </p>
             @empty
                 <p class="mt-3 text-xs text-slate-400">Belum ada barang yang diterima.</p>

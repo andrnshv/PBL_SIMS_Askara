@@ -394,7 +394,7 @@
             <td class="summary-accent">
                 <div class="summary-label">STATUS DOKUMEN</div>
                 <div class="summary-value" style="font-size: 15px;">
-                    TERCATAT
+                    {{ ($receipt->status ?? 'posted') === 'voided' ? 'DIBATALKAN' : 'TERCATAT' }}
                 </div>
                 <div class="summary-description">
                     Penerimaan barang telah tersimpan di sistem
