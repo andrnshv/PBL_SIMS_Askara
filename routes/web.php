@@ -252,11 +252,12 @@ Route::middleware([
     Route::get('/stock/opname/{id}', [StockController::class, 'opnameShow'])
         ->whereNumber('id')
         ->name('stock.opname.show');
+
+        Route::get('/stock/opname/{id}/export/pdf', [StockController::class, 'exportOpnamePdf'])
+        ->whereNumber('id')
+        ->name('stock.opname.export.pdf');
 });
 
-Route::get('/stock/opname/{id}/export/pdf', [StockController::class, 'exportOpnamePdf'])
-    ->whereNumber('id')
-    ->name('stock.opname.export.pdf');
 
 // Pengelolaan opname: khusus Admin dan Staff Gudang.
 // Admin otomatis mendapat akses melalui RoleMiddleware.
