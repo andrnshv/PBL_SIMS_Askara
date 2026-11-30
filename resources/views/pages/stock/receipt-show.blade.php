@@ -74,6 +74,8 @@
                         <th class="px-5 py-3">Produk</th>
                         <th class="px-3 py-3">SKU</th>
                         <th class="px-5 py-3">Jumlah diterima</th>
+                        <th class="px-3 py-3">Harga beli</th>
+                        <th class="px-5 py-3 text-right">Subtotal</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -87,9 +89,23 @@
                             <td class="px-5 py-3.5 font-semibold text-emerald-600">
                                 +{{ number_format($i->qty_received, 0, ',', '.') }} {{ $i->unit }}
                             </td>
+                            <td class="px-3 py-3.5 text-slate-700">
+                                {{ $i->unit_cost > 0 ? 'Rp ' . number_format($i->unit_cost, 0, ',', '.') : '-' }}
+                            </td>
+                            <td class="px-5 py-3.5 text-right font-semibold text-[#0A1E45]">
+                                {{ $i->unit_cost > 0 ? 'Rp ' . number_format($i->qty_received * $i->unit_cost, 0, ',', '.') : '-' }}
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
+                <tfoot>
+                    <tr class="bg-slate-50/70 text-xs font-semibold text-[#0A1E45]">
+                        <td colspan="4" class="px-5 py-3 text-right">Total nilai penerimaan</td>
+                        <td class="px-5 py-3 text-right">
+                            Rp {{ number_format($items->sum(fn ($i) => $i->qty_received * $i->unit_cost), 0, ',', '.') }}
+                        </td>
+                    </tr>
+                </tfoot>
             </table>
         </section>
     </main>

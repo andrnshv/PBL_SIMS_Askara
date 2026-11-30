@@ -49,6 +49,11 @@ class StockController extends Controller
             ")
             ->first();
 
+        // Nilai persediaan = stok positif x harga pokok, seluruh varian aktif.
+        $inventoryValue = (float) (clone $baseQuery)
+            ->where('v.current_stock', '>', 0)
+            ->sum(DB::raw('v.current_stock * v.cost_price'));
+
         $stats = [
             'total' => (int) ($summary->total ?? 0),
             'tersedia' => (int) ($summary->tersedia ?? 0),
@@ -74,6 +79,7 @@ class StockController extends Controller
             'v.unit',
             'v.current_stock',
             'v.reorder_point',
+            'v.cost_price',
         ]);
 
         // Pencarian nama produk, nama varian, atau SKU.
@@ -133,12 +139,15 @@ class StockController extends Controller
                     'unit' => $item->unit,
                     'stock' => $stock,
                     'min' => $minimum,
+                    'cost' => (float) $item->cost_price,
+                    'value' => max($stock, 0) * (float) $item->cost_price,
                     'category' => $item->category ?: 'Tanpa Kategori',
                     'status' => $status,
                 ];
             });
 
         return view('pages.stock.index', [
+            'inventoryValue' => $inventoryValue,
             'stats' => $stats,
             'items' => $items,
             'categories' => $categories,
