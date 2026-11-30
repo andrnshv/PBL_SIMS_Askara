@@ -70,23 +70,27 @@ class DashboardController extends Controller
             ->whereBetween('sale_date', [$prevStart, $prevEnd])
             ->sum('total_amount');
 
-        // 3. Stok menipis: stok saat ini <= titik pemesanan ulang
-        $lowStock = DB::table('product_variants')
-            ->where('status', 'active')
-            ->whereColumn('current_stock', '<=', 'reorder_point')
-            ->count();
-
-        // 3b. Total stok: jumlah stok seluruh varian aktif
-        //     (definisi sama dengan halaman Daftar Stok / StockController@index)
+// 3. Total stok + status stok: definisi sama persis dengan
+        //    halaman Daftar Stok (StockController@index).
         $stockSummary = DB::table('product_variants as v')
             ->join('products as p', 'p.id', '=', 'v.product_id')
             ->where('v.status', 'active')
             ->where('p.status', 'active')
             ->whereNull('v.merged_into_variant_id')
-            ->selectRaw('COALESCE(SUM(v.current_stock), 0) AS total_stock, COUNT(*) AS total_variants')
+            ->selectRaw("
+                COALESCE(SUM(v.current_stock), 0) AS total_stock,
+                COUNT(*) AS total_variants,
+                COALESCE(SUM(CASE
+                    WHEN v.current_stock > 0
+                     AND v.current_stock <= COALESCE(v.reorder_point, 0)
+                    THEN 1 ELSE 0 END), 0) AS low_stock,
+                COALESCE(SUM(CASE
+                    WHEN v.current_stock <= 0
+                    THEN 1 ELSE 0 END), 0) AS out_of_stock
+            ")
             ->first();
 
-        // 3c. Item hasil penggabungan (kumulatif, tidak ikut filter tanggal)
+        // 3b. Item hasil penggabungan (kumulatif, tidak ikut filter tanggal)
         //     Varian sumber yang sudah digabung: status 'merged' atau merged_into_variant_id terisi
         //     (kriteria sama dengan ProductVariant::isMerged()).
         $mergedItems = DB::table('product_variants')
@@ -148,7 +152,8 @@ class DashboardController extends Controller
                 'sales_count'     => $salesInRange,
                 'sales_revenue'   => $revenueInRange,
                 'sales_growth'    => $this->growth($revenueInRange, $revenuePrevRange),
-                'low_stock'       => $lowStock,
+                'low_stock'       => (int) $stockSummary->low_stock,
+                'out_of_stock'    => (int) $stockSummary->out_of_stock,
                 'total_po'        => $totalPo,
             ],
             'chart'  => ['labels' => $labels, 'values' => $values],
