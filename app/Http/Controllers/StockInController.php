@@ -102,6 +102,7 @@ class StockInController extends Controller
                 'v.sku',
                 'v.unit',
                 'i.qty_received',
+                'i.unit_cost',
             ]);
 
         return view('pages.stock.receipt-show', [
@@ -303,6 +304,7 @@ class StockInController extends Controller
                 ->select([
                     'v.id',
                     'v.current_stock',
+                    'v.cost_price',
                     'v.status as variant_status',
                     'v.merged_into_variant_id',
                     'p.name as product_name',
@@ -404,15 +406,28 @@ class StockInController extends Controller
                 $before = (int) $v->current_stock;
                 $after = $before + $item['qty'];
 
+                // Harga beli diambil dari PO. Penerimaan tanpa PO memakai harga pokok varian saat ini.
+                $oldCost = (float) $v->cost_price;
+                $unitCost = $poId
+                    ? (float) ($poItems->get($item['variant_id'])->unit_cost ?? 0)
+                    : $oldCost;
+
+                $newCost = $this->averageCost($before, $oldCost, $item['qty'], $unitCost);
+
                 DB::table('stock_receipt_items')->insert([
                     'receipt_id' => $receiptId,
                     'variant_id' => $item['variant_id'],
                     'qty_received' => $item['qty'],
+                    'unit_cost' => $unitCost,
                 ]);
 
                 DB::table('product_variants')
                     ->where('id', $item['variant_id'])
-                    ->update(['current_stock' => $after, 'updated_at' => $now]);
+                    ->update([
+                        'current_stock' => $after,
+                        'cost_price' => $newCost,
+                        'updated_at' => $now,
+                    ]);
 
                 DB::table('stock_movements')->insert([
                     'variant_id' => $item['variant_id'],
@@ -603,6 +618,24 @@ class StockInController extends Controller
     }
 
     /** Nomor dokumen berurut per hari, mis. IN-20261018-001. */
+    /**
+     * Harga pokok rata-rata tertimbang setelah barang masuk.
+     * Stok lama dengan harga pokok 0 atau stok kosong tidak ikut dihitung.
+     * Harga beli 0 (belum diisi di PO) tidak mengubah harga pokok.
+     */
+    private function averageCost(int $stockBefore, float $oldCost, int $qty, float $unitCost): float
+    {
+        if ($unitCost <= 0) {
+            return round($oldCost, 2);
+        }
+
+        if ($stockBefore <= 0 || $oldCost <= 0) {
+            return round($unitCost, 2);
+        }
+
+        return round((($stockBefore * $oldCost) + ($qty * $unitCost)) / ($stockBefore + $qty), 2);
+    }
+
     private function nextReceiptNumber(): string
     {
         $stamp = 'IN-' . Carbon::now()->format('Ymd') . '-';

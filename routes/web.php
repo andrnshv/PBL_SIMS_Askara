@@ -352,6 +352,10 @@ Route::middleware(['auth', 'role:staff_pembelian'])->group(function () {
     Route::delete('/suppliers/{id}', [SupplierController::class, 'destroy'])
         ->whereNumber('id')
         ->name('suppliers.destroy');
+
+    Route::post('/suppliers/{id}/activate', [SupplierController::class, 'activate'])
+        ->whereNumber('id')
+        ->name('suppliers.activate');
 });
 
 Route::middleware(['auth', 'role:staff_gudang'])->prefix('accurate-migration')->group(function () {

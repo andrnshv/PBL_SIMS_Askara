@@ -86,8 +86,10 @@ class SupplierController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', $this->uniqueName()],
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -135,8 +137,10 @@ class SupplierController extends Controller
 
         abort_if(! $supplier, 404);
 
+        $request->merge(['name' => trim((string) $request->input('name'))]);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', $this->uniqueName($id)],
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -160,6 +164,61 @@ class SupplierController extends Controller
         return redirect()
             ->route('suppliers.index')
             ->with('success', 'Data supplier berhasil diperbarui.');
+    }
+
+    /**
+     * Aturan nama supplier unik tanpa membedakan huruf besar/kecil.
+     * Supplier nonaktif ikut dihitung agar tidak muncul nama ganda saat diaktifkan kembali.
+     * Saat ubah data, nama yang tidak berubah tidak diperiksa ulang.
+     */
+    private function uniqueName(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($ignoreId) {
+            $name = mb_strtolower(trim((string) $value));
+
+            if ($ignoreId !== null) {
+                $current = DB::table('suppliers')->where('id', $ignoreId)->value('name');
+
+                if ($current !== null && mb_strtolower(trim($current)) === $name) {
+                    return;
+                }
+            }
+
+            $exists = DB::table('suppliers')
+                ->whereRaw('LOWER(TRIM(name)) = ?', [$name])
+                ->exists();
+
+            if ($exists) {
+                $fail('Nama supplier sudah digunakan.');
+            }
+        };
+    }
+
+    // Mengaktifkan kembali supplier yang pernah dinonaktifkan.
+    public function activate(int $id)
+    {
+        $supplier = DB::table('suppliers')
+            ->where('id', $id)
+            ->first();
+
+        abort_if(! $supplier, 404);
+
+        if ($supplier->is_active) {
+            return redirect()
+                ->route('suppliers.index')
+                ->with('error', 'Supplier sudah berstatus aktif.');
+        }
+
+        DB::table('suppliers')
+            ->where('id', $id)
+            ->update([
+                'is_active' => true,
+                'updated_at' => now(),
+            ]);
+
+        return redirect()
+            ->route('suppliers.index')
+            ->with('success', 'Supplier berhasil diaktifkan kembali.');
     }
 
     // Menonaktifkan supplier tanpa menghapus riwayatnya.

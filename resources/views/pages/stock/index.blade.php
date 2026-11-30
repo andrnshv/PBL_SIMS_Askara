@@ -291,8 +291,14 @@
             </form>
 
             {{-- Tabel Stok --}}
+            <p class="px-5 pb-3 text-[11px] text-slate-500">
+                Total nilai persediaan:
+                <span class="font-semibold text-[#0A1E45]">Rp {{ number_format($inventoryValue, 0, ',', '.') }}</span>
+                (stok x harga pokok, seluruh varian aktif)
+            </p>
+
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[860px] text-left">
+                <table class="w-full min-w-[1040px] text-left">
 
                     <thead>
                         <tr class="border-y border-slate-200 bg-slate-50/70 text-[10px] font-semibold text-slate-600">
@@ -301,6 +307,8 @@
                             <th class="px-3 py-3">SKU</th>
                             <th class="px-3 py-3">Stok Saat Ini</th>
                             <th class="px-3 py-3">Batas Minimum</th>
+                            <th class="px-3 py-3">Harga Pokok</th>
+                            <th class="px-3 py-3">Nilai Persediaan</th>
                             <th class="px-3 py-3">Status</th>
                             <th class="px-5 py-3">Aksi</th>
                         </tr>
@@ -345,6 +353,16 @@
                                     {{ $item['unit'] }}
                                 </td>
 
+                                {{-- Harga pokok --}}
+                                <td class="px-3 py-3.5 text-[11px] text-slate-700">
+                                    {{ $item['cost'] > 0 ? 'Rp ' . number_format($item['cost'], 0, ',', '.') : '-' }}
+                                </td>
+
+                                {{-- Nilai persediaan --}}
+                                <td class="px-3 py-3.5 text-[11px] font-semibold text-[#0A1E45]">
+                                    {{ $item['value'] > 0 ? 'Rp ' . number_format($item['value'], 0, ',', '.') : '-' }}
+                                </td>
+
                                 {{-- Status --}}
                                 <td class="px-3 py-3.5">
                                     <span class="inline-block w-[100px] rounded py-0.5 text-center text-[10px] font-medium {{ $badge[$item['status']]['class'] }}">
@@ -373,7 +391,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7"
+                                <td colspan="9"
                                     class="px-5 py-12 text-center text-xs text-slate-400">
                                     Varian tidak ditemukan.
                                 </td>

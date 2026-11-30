@@ -328,6 +328,21 @@
                                                     Nonaktifkan
                                                 </button>
                                             </form>
+                                        @else
+                                            <form
+                                                method="POST"
+                                                action="{{ route('suppliers.activate', $supplier->id) }}"
+                                                onsubmit="return confirm('Aktifkan kembali supplier ini?')"
+                                            >
+                                                @csrf
+
+                                                <button
+                                                    type="submit"
+                                                    class="text-xs font-semibold text-green-600 hover:underline"
+                                                >
+                                                    Aktifkan
+                                                </button>
+                                            </form>
                                         @endif
                                     </div>
                                 </td>
