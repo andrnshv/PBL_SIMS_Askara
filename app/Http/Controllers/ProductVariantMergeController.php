@@ -30,10 +30,10 @@ class ProductVariantMergeController extends Controller
             ])
             ->values();
 
-        if ($variants->count() < 2) {
+        if ($variants->count() < 2 || ! $variants->contains('status', 'active')) {
             return redirect()
                 ->route('products.show', $id)
-                ->with('error', 'Penggabungan membutuhkan minimal dua varian yang belum digabung.');
+                ->with('error', 'Penggabungan membutuhkan minimal dua varian yang belum digabung dan minimal satu varian berstatus Aktif.');
         }
 
         return view('pages.products.variants.merge', compact('product', 'variants'));
@@ -72,10 +72,11 @@ class ProductVariantMergeController extends Controller
         $result = DB::transaction(function () use ($id, $product, $validated, $targetId, $sourceIds, $userId, $now) {
             $allIds = array_merge([$targetId], $sourceIds);
 
-            // Kunci semua varian terkait agar stok tidak berubah selama proses.
+            // Kunci semua varian terkait (urut ID) agar stok & cost_price konsisten dan bebas deadlock.
             $rows = DB::table('product_variants')
                 ->where('product_id', $id)
                 ->whereIn('id', $allIds)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -135,11 +136,11 @@ class ProductVariantMergeController extends Controller
                 ]);
             }
 
-            // Dokumen opname yang belum selesai menyimpan stok sistem lama.
+            // Dokumen opname draft menyimpan stok sistem lama.
             $openOpname = DB::table('stock_opname_items as i')
                 ->join('stock_opnames as o', 'o.id', '=', 'i.opname_id')
                 ->whereIn('i.variant_id', $allIds)
-                ->where('o.status', '!=', 'completed')
+                ->where('o.status', 'draft')
                 ->pluck('i.variant_id')
                 ->unique();
 
@@ -159,6 +160,12 @@ class ProductVariantMergeController extends Controller
                 $s = $rows[$sid];
                 $qty = (int) $s->current_stock;
 
+                if ($qty < 0) {
+                    throw ValidationException::withMessages([
+                        'source_ids' => 'Varian "' . $s->name . '" memiliki stok negatif (' . $qty . '). Sesuaikan stok lewat opname terlebih dahulu sebelum menggabungkan.',
+                    ]);
+                }
+
                 $sources[] = [
                     'variant_id'        => (int) $s->id,
                     'name'              => $s->name,
@@ -166,7 +173,11 @@ class ProductVariantMergeController extends Controller
                     'stock_transferred' => $qty,
                 ];
 
-                $plan[] = ['id' => (int) $s->id, 'qty' => $qty];
+                $plan[] = [
+                    'id'   => (int) $s->id,
+                    'qty'  => $qty,
+                    'cost' => (float) ($s->cost_price ?? 0),
+                ];
             }
 
             $logId = DB::table('product_merge_logs')->insertGetId([
@@ -179,6 +190,7 @@ class ProductVariantMergeController extends Controller
             ]);
 
             $targetStock = (int) $target->current_stock;
+            $targetCost = (float) ($target->cost_price ?? 0);
             $totalMoved = 0;
 
             foreach ($plan as $item) {
@@ -209,6 +221,23 @@ class ProductVariantMergeController extends Controller
                         'created_at'     => $now,
                     ]);
 
+                    if ($item['cost'] > 0) {
+                        if ($targetStock <= 0 || $targetCost <= 0) {
+                            $targetCost = round($item['cost'], 2);
+                        } else {
+                            $targetCost = round(
+                                (($targetStock * $targetCost) + ($item['qty'] * $item['cost'])) / ($targetStock + $item['qty']),
+                                2
+                            );
+                        }
+                    }
+
+                    if ($targetStock + $item['qty'] > 2147483647) {
+                        throw ValidationException::withMessages([
+                            'source_ids' => 'Total stok gabungan melebihi batas maksimum sistem.',
+                        ]);
+                    }
+
                     $targetStock += $item['qty'];
                     $totalMoved += $item['qty'];
                 }
@@ -226,7 +255,11 @@ class ProductVariantMergeController extends Controller
 
             DB::table('product_variants')
                 ->where('id', $targetId)
-                ->update(['current_stock' => $targetStock, 'updated_at' => $now]);
+                ->update([
+                    'current_stock' => $targetStock,
+                    'cost_price'    => $targetCost,
+                    'updated_at'    => $now,
+                ]);
 
             DB::table('accurate_items')
                 ->whereIn('mapped_variant_id', $sourceIds)

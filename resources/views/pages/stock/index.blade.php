@@ -84,11 +84,13 @@
                     Stok Opname
                 </a>
 
+                @if (auth()->user()?->hasRole('staff_gudang', 'staff_pembelian'))
                 <a href="{{ route('stock.incoming.create') }}"
                    class="flex items-center gap-2 rounded-md bg-[#4C8DF6] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3b7ae0]">
                     <span class="text-base leading-none">+</span>
                     Catat Stok Masuk
                 </a>
+                @endif
             </div>
         </div>
     </header>

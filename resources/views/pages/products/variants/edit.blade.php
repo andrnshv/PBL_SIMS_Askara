@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'Edit Varian')
+
 @section('content')
 <div class="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
     <div class="mx-auto max-w-3xl">
@@ -223,7 +225,7 @@
                     x-data="{
                         current: @js(\App\Models\ProductVariant::imageUrl($variant->image_path)),
                         preview: null,
-                        remove: false,
+                        remove: @js((bool) old('remove_image')),
                         get src() { return this.preview ?? (this.remove ? null : this.current); }
                     }"
                 >

@@ -13,7 +13,7 @@
         ->sort()
         ->values();
 
-    $hasFilter = request()->hasAny(['q', 'status']);
+    $hasFilter = request()->filled('q') || in_array(request('status'), ['active', 'inactive'], true);
 @endphp
 
 <div class="flex h-full flex-col">

@@ -35,17 +35,13 @@ return [
         ],
     ],
 
-        'supabase' => [
+    'supabase' => [
         'url'    => env('SUPABASE_URL'),
         'key'    => env('SUPABASE_SERVICE_KEY'),
         'bucket' => env('SUPABASE_BUCKET', 'product-images'),
     ],
 
-        'resend' => [
-        'key' => env('RESEND_API_KEY'),
-    ],
-
-        'stock_alert' => [
+    'stock_alert' => [
         'to' => env('STOCK_ALERT_TO'),
     ],
 

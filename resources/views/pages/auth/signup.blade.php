@@ -8,9 +8,9 @@
         {{-- Left: Sign Up Form --}}
         <div class="flex w-full flex-1 flex-col lg:w-1/2">
 
-            {{-- Back to Sign In --}}
+            {{-- Back to Dashboard --}}
             <div class="mx-auto w-full max-w-md pt-10">
-                <a href="{{ route('signin') }}"
+                <a href="{{ route('dashboard') }}"
                     class="inline-flex items-center gap-2 text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
 
                     <svg class="stroke-current rtl:rotate-180"
@@ -26,7 +26,7 @@
                             stroke-linejoin="round" />
                     </svg>
 
-                    Back to sign in
+                    Kembali ke Dashboard
                 </a>
             </div>
 
@@ -252,34 +252,6 @@
                                 </div>
                             </div>
 
-                            {{-- Terms and Conditions --}}
-                            <div>
-                                <label for="terms"
-                                    class="flex cursor-pointer items-start text-sm font-normal text-gray-700 select-none dark:text-gray-400">
-
-                                    <input
-                                        type="checkbox"
-                                        id="terms"
-                                        name="terms"
-                                        value="1"
-                                        required
-                                        @checked(old('terms'))
-                                        class="mt-0.5 mr-3 h-4 w-4 shrink-0 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900"
-                                    />
-
-                                    <span>
-                                        By creating an account, you agree to our
-                                        <span class="font-medium text-gray-800 dark:text-white/90">
-                                            Terms and Conditions
-                                        </span>
-                                        and
-                                        <span class="font-medium text-gray-800 dark:text-white/90">
-                                            Privacy Policy
-                                        </span>.
-                                    </span>
-                                </label>
-                            </div>
-
                             {{-- Submit Button --}}
                             <div>
                                 <button
@@ -291,17 +263,6 @@
 
                         </div>
                     </form>
-
-                    {{-- Sign In Link --}}
-                    <div class="mt-5">
-                        <p class="text-center text-sm font-normal text-gray-700 sm:text-start dark:text-gray-400">
-                            Already have an account?
-                            <a href="{{ route('signin') }}"
-                                class="text-brand-500 hover:text-brand-600 dark:text-brand-400">
-                                Sign In
-                            </a>
-                        </p>
-                    </div>
 
                 </div>
             </div>

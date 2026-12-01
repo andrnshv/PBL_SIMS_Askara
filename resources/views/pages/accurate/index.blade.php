@@ -67,12 +67,14 @@
             <h2 class="text-sm font-bold text-[#0A1E45]">Impor file Accurate</h2>
 
             <form method="POST" action="{{ route('accurate.import') }}" enctype="multipart/form-data"
+                  x-data="{ submitting: false }"
+                  @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }"
                   class="mt-4 flex flex-wrap items-center gap-3">
                 @csrf
                 <input type="file" name="file" accept=".csv,.txt" required
                        class="block w-full max-w-md text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700">
-                <button class="h-10 rounded-md bg-[#4C8DF6] px-4 text-xs font-semibold text-white hover:bg-blue-600">
-                    Impor
+                <button :disabled="submitting" class="h-10 rounded-md bg-[#4C8DF6] px-4 text-xs font-semibold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60">
+                    <span x-text="submitting ? 'Mengimpor...' : 'Impor'">Impor</span>
                 </button>
                 <a href="{{ route('accurate.template') }}" class="text-xs font-semibold text-[#4C8DF6] hover:underline">
                     Unduh template CSV
@@ -99,6 +101,7 @@
                             <th class="px-3 py-3">Belum dipetakan</th>
                             <th class="px-3 py-3">Menunggu</th>
                             <th class="px-3 py-3">Terverifikasi</th>
+                            <th class="px-3 py-3">Ditolak</th>
                             <th class="px-5 py-3">Aksi</th>
                         </tr>
                     </thead>
@@ -119,6 +122,7 @@
                                 <td class="px-3 py-4 text-slate-600">{{ number_format($b->unmapped_count, 0, ',', '.') }}</td>
                                 <td class="px-3 py-4 text-amber-600">{{ number_format($b->mapped_count, 0, ',', '.') }}</td>
                                 <td class="px-3 py-4 text-green-600">{{ number_format($b->verified_count, 0, ',', '.') }}</td>
+                                <td class="px-3 py-4 text-red-600">{{ number_format($b->rejected_count, 0, ',', '.') }}</td>
                                 <td class="px-5 py-4">
                                     <a href="{{ route('accurate.batches.show', $b->id) }}"
                                        class="font-semibold text-[#4C8DF6] hover:underline">Buka →</a>
@@ -126,7 +130,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-5 py-14 text-center text-slate-400">
+                                <td colspan="8" class="px-5 py-14 text-center text-slate-400">
                                     Belum ada batch impor. Unggah file CSV Accurate untuk memulai.
                                 </td>
                             </tr>

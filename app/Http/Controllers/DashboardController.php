@@ -33,6 +33,11 @@ class DashboardController extends Controller
             ? Carbon::parse($validated['end'])->endOfDay()
             : $now->copy()->endOfDay();
 
+        if ($start->gt($end)) {
+            return redirect()->route('dashboard')
+                ->withErrors(['end' => 'Tanggal akhir tidak boleh sebelum tanggal mulai.']);
+        }
+
         $days = iterator_count(CarbonPeriod::create($start->toDateString(), $end->toDateString()));
 
         if ($days > self::MAX_RANGE_DAYS) {

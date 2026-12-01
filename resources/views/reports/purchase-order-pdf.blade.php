@@ -149,6 +149,11 @@
             color: #166534;
         }
 
+        .status-closed_partial {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
         .status-cancelled {
             background: #fee2e2;
             color: #991b1b;
@@ -419,7 +424,7 @@
             <td width="25%">
                 <div class="info-label">TANGGAL PEMESANAN</div>
                 <div class="info-value">
-                    {{ \Carbon\Carbon::parse($po->order_date)->format('d F Y') }}
+                    {{ \Carbon\Carbon::parse($po->order_date)->locale('id')->translatedFormat('d F Y') }}
                 </div>
             </td>
 
@@ -427,7 +432,7 @@
                 <div class="info-label">ESTIMASI KEDATANGAN</div>
                 <div class="info-value">
                     {{ $po->expected_date
-                        ? \Carbon\Carbon::parse($po->expected_date)->format('d F Y')
+                        ? \Carbon\Carbon::parse($po->expected_date)->locale('id')->translatedFormat('d F Y')
                         : '-' }}
                 </div>
             </td>
@@ -506,7 +511,7 @@
             </td>
 
             <td class="summary-received">
-                <div class="summary-label">KUANTITAS DITERIMA</div>
+                <div class="summary-label">ITEM DITERIMA</div>
                 <div class="summary-value">
                     {{ number_format($receivedLines, 0, ',', '.') }}
                 </div>
@@ -533,12 +538,12 @@
         <thead>
             <tr>
                 <th width="4%" class="text-center">NO.</th>
-                <th width="20%">PRODUK / VARIAN</th>
-                <th width="10%">SKU</th>
+                <th width="25%">PRODUK / VARIAN</th>
+                <th width="11%">SKU</th>
                 <th width="10%" class="text-right">DIPESAN</th>
                 <th width="10%" class="text-right">DITERIMA</th>
                 <th width="10%" class="text-right">SISA</th>
-                <th width="14%" class="text-right">HARGA SATUAN</th>
+                <th width="15%" class="text-right">HARGA SATUAN</th>
                 <th width="15%" class="text-right">SUBTOTAL</th>
             </tr>
         </thead>

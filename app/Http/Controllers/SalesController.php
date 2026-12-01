@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ProductVariant;
+use App\Support\SqlHelper;
+use App\Support\StockAlertService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Carbon\Carbon;
-use App\Models\ProductVariant;
-use Barryvdh\DomPDF\Facade\Pdf;
-use App\Support\StockAlertService;
 
 class SalesController extends Controller
 {
@@ -22,6 +23,7 @@ class SalesController extends Controller
             ->join('products as p', 'p.id', '=', 'v.product_id')
             ->where('v.status', 'active')
             ->where('p.status', 'active')
+            ->whereNull('v.merged_into_variant_id')
             ->select([
                 'v.id',
                 'v.sku',
@@ -119,6 +121,7 @@ class SalesController extends Controller
                     'v.selling_price',
                     'v.current_stock',
                     'v.status as variant_status',
+                    'v.merged_into_variant_id',
                     'p.name as product_name',
                     'p.status as product_status',
                 ])
@@ -144,7 +147,8 @@ class SalesController extends Controller
 
                 if (
                     $variant->variant_status !== 'active' ||
-                    $variant->product_status !== 'active'
+                    $variant->product_status !== 'active' ||
+                    $variant->merged_into_variant_id !== null
                 ) {
                     throw ValidationException::withMessages([
                         'items' => "Produk {$variant->product_name} tidak aktif.",
@@ -289,9 +293,8 @@ class SalesController extends Controller
         ]);
 
         $userId = $request->user()->id;
-        $changes = [];
 
-        DB::transaction(function () use ($id, $validated, $userId, &$changes) {
+        DB::transaction(function () use ($id, $validated, $userId) {
             // Kunci baris penjualan agar tidak bisa dibatalkan dua kali secara bersamaan.
             $sale = DB::table('sales')
                 ->where('id', $id)
@@ -311,9 +314,40 @@ class SalesController extends Controller
                 ->orderBy('variant_id')
                 ->get();
 
+            // Jika varian asal sudah di-merge setelah transaksi, kembalikan stok ke varian tujuan aktifnya.
+            $restoresByTarget = [];
+
+            foreach ($items as $item) {
+                $targetId = (int) $item->variant_id;
+                $hops = 0;
+
+                while ($hops < 10) {
+                    $row = DB::table('product_variants')
+                        ->where('id', $targetId)
+                        ->first(['id', 'status', 'merged_into_variant_id']);
+
+                    if (!$row) {
+                        throw ValidationException::withMessages([
+                            'cancel_reason' => 'Ada varian produk pada transaksi ini yang tidak ditemukan.',
+                        ]);
+                    }
+
+                    if ($row->merged_into_variant_id === null) {
+                        break;
+                    }
+
+                    $targetId = (int) $row->merged_into_variant_id;
+                    $hops++;
+                }
+
+                $restoresByTarget[$targetId] = ($restoresByTarget[$targetId] ?? 0) + (int) $item->quantity;
+            }
+
+            ksort($restoresByTarget);
+
             // Kunci varian dengan urutan id yang sama seperti store() untuk mencegah deadlock.
             $variants = DB::table('product_variants')
-                ->whereIn('id', $items->pluck('variant_id'))
+                ->whereIn('id', array_keys($restoresByTarget))
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
@@ -321,8 +355,8 @@ class SalesController extends Controller
 
             $now = now();
 
-            foreach ($items as $item) {
-                $variant = $variants->get($item->variant_id);
+            foreach ($restoresByTarget as $targetId => $quantity) {
+                $variant = $variants->get($targetId);
 
                 if (!$variant) {
                     throw ValidationException::withMessages([
@@ -330,19 +364,24 @@ class SalesController extends Controller
                     ]);
                 }
 
-                $quantity = (int) $item->quantity;
+                if ($variant->status === 'merged' || $variant->merged_into_variant_id !== null) {
+                    throw ValidationException::withMessages([
+                        'cancel_reason' => 'Varian pada transaksi ini sedang atau telah digabung. Silakan coba batalkan ulang.',
+                    ]);
+                }
+
                 $before = (int) $variant->current_stock;
                 $after = $before + $quantity;
 
                 DB::table('product_variants')
-                    ->where('id', $item->variant_id)
+                    ->where('id', $targetId)
                     ->update([
                         'current_stock' => $after,
                         'updated_at' => $now,
                     ]);
 
                 DB::table('stock_movements')->insert([
-                    'variant_id' => $item->variant_id,
+                    'variant_id' => $targetId,
                     'movement_type' => 'sale_cancel',
                     'qty_change' => $quantity, // positif: stok kembali
                     'stock_before' => $before,
@@ -352,12 +391,6 @@ class SalesController extends Controller
                     'created_by' => $userId,
                     'created_at' => $now,
                 ]);
-
-                $changes[] = [
-                    'variant_id' => $item->variant_id,
-                    'before' => $before,
-                    'after' => $after,
-                ];
             }
 
             DB::table('sales')
@@ -417,9 +450,12 @@ class SalesController extends Controller
 
         // Pencarian berdasarkan nomor invoice atau nama kasir.
         if ($search !== '') {
-            $baseQuery->where(function ($query) use ($search) {
-                $query->where('s.invoice_no', 'ilike', "%{$search}%")
-                    ->orWhere('u.name', 'ilike', "%{$search}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($search);
+
+            $baseQuery->where(function ($query) use ($like, $pattern) {
+                $query->where('s.invoice_no', $like, $pattern)
+                    ->orWhere('u.name', $like, $pattern);
             });
         }
 
@@ -557,9 +593,12 @@ class SalesController extends Controller
 
         // Filter pencarian.
         if ($search !== '') {
-            $baseQuery->where(function ($query) use ($search) {
-                $query->where('s.invoice_no', 'ilike', "%{$search}%")
-                    ->orWhere('u.name', 'ilike', "%{$search}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($search);
+
+            $baseQuery->where(function ($query) use ($like, $pattern) {
+                $query->where('s.invoice_no', $like, $pattern)
+                    ->orWhere('u.name', $like, $pattern);
             });
         }
 

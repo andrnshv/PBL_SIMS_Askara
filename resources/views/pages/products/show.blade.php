@@ -1,10 +1,13 @@
- @extends('layouts.app')
+@extends('layouts.app')
+
+@section('title', $product->name)
 
 @section('content')
 @php
-    $totalVariants = $variants->count();
-    $totalStock = $variants->sum('current_stock');
-    $lowestPrice = $variants->min('selling_price');
+    $nonMergedVariants = $variants->filter(fn ($v) => $v->status !== 'merged' && $v->merged_into_variant_id === null);
+    $totalVariants = $nonMergedVariants->count();
+    $totalStock = $nonMergedVariants->sum('current_stock');
+    $lowestPrice = $nonMergedVariants->min('selling_price');
 @endphp
 
 <div
@@ -87,7 +90,7 @@
                         Edit Produk
                     </a>
 
-                    @if ($variants->where('status', '!=', 'merged')->count() >= 2)
+                    @if ($nonMergedVariants->count() >= 2 && $nonMergedVariants->where('status', 'active')->isNotEmpty())
                         <a href="{{ route('products.variants.merge.create', $product->id) }}"
                         class="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200 bg-white px-4 py-2.5 text-sm font-semibold text-teal-700 shadow-sm transition hover:bg-teal-50">
                             <svg class="h-4 w-4" viewBox="0 0 24 24"
@@ -667,7 +670,7 @@
         x-transition.opacity
         @keydown.escape.window="confirmDeleteProduct = false"
         @click.self="confirmDeleteProduct = false"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 px-4"
+        class="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/50 px-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-product-title"
@@ -733,7 +736,7 @@
     @if (auth()->user()?->hasRole('staff_gudang'))
     <div x-show="rename" x-cloak x-transition.opacity
          @keydown.escape.window="rename = false" @click.self="rename = false"
-         class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 px-4">
+         class="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/50 px-4">
         <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <h3 class="text-base font-bold text-gray-900">Ubah Nama</h3>
             <p class="mt-1 text-sm text-gray-500">Nama saat ini: <span class="font-semibold text-gray-800" x-text="renameOld"></span></p>
@@ -767,7 +770,7 @@
         x-transition.opacity
         @keydown.escape.window="confirmDelete = false"
         @click.self="confirmDelete = false"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 px-4"
+        class="fixed inset-0 z-[99999] flex items-center justify-center bg-gray-900/50 px-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-variant-title"

@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class SupplierController extends Controller
 {
@@ -35,11 +35,14 @@ class SupplierController extends Controller
 
         // Pencarian berdasarkan nama dan informasi kontak.
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('contact_person', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($search);
+
+            $query->where(function ($q) use ($like, $pattern) {
+                $q->where('name', $like, $pattern)
+                    ->orWhere('contact_person', $like, $pattern)
+                    ->orWhere('phone', $like, $pattern)
+                    ->orWhere('email', $like, $pattern);
             });
         }
 
@@ -93,7 +96,7 @@ class SupplierController extends Controller
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:1000'],
         ], [
             'name.required' => 'Nama supplier wajib diisi.',
             'email.email' => 'Format email tidak valid.',
@@ -144,7 +147,7 @@ class SupplierController extends Controller
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:1000'],
         ], [
             'name.required' => 'Nama supplier wajib diisi.',
             'email.email' => 'Format email tidak valid.',
@@ -234,6 +237,17 @@ class SupplierController extends Controller
             return redirect()
                 ->route('suppliers.index')
                 ->with('error', 'Supplier sudah berstatus nonaktif.');
+        }
+
+        $hasOpenPo = DB::table('purchase_orders')
+            ->where('supplier_id', $id)
+            ->whereIn('status', ['draft', 'ordered', 'partial'])
+            ->exists();
+
+        if ($hasOpenPo) {
+            return redirect()
+                ->route('suppliers.index')
+                ->with('error', 'Supplier masih memiliki Purchase Order yang belum selesai (draft/dikirim/parsial). Selesaikan atau batalkan PO terlebih dahulu.');
         }
 
         DB::table('suppliers')

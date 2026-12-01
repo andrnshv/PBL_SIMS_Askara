@@ -62,6 +62,12 @@
 
     <main class="flex-1 overflow-y-auto bg-[#EEF2FB] px-8 py-6">
 
+        @if ($errors->any())
+            <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
         @if (session('success'))
             <div class="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs text-green-700">
                 {{ session('success') }}

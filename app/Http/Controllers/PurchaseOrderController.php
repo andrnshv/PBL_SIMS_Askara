@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SqlHelper;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 /**
  * CRUD Purchase Order.
@@ -51,9 +52,12 @@ class PurchaseOrderController extends Controller
 
         // Pencarian: nomor PO atau nama supplier.
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('po.po_number', 'ilike', "%{$search}%")
-                  ->orWhere('s.name', 'ilike', "%{$search}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($search);
+
+            $query->where(function ($q) use ($like, $pattern) {
+                $q->where('po.po_number', $like, $pattern)
+                  ->orWhere('s.name', $like, $pattern);
             });
         }
 
@@ -261,9 +265,10 @@ class PurchaseOrderController extends Controller
                 'i.unit_cost',
             ]);
 
-        // Mengambil riwayat penerimaan barang dari PO ini.
+        // Mengambil riwayat penerimaan barang yang sah dari PO ini.
         $receipts = DB::table('stock_receipts')
             ->where('purchase_order_id', $id)
+            ->where('status', '!=', 'voided')
             ->orderByDesc('receipt_date')
             ->orderByDesc('id')
             ->get([
@@ -328,6 +333,30 @@ class PurchaseOrderController extends Controller
 
             if (! DB::table('purchase_order_items')->where('purchase_order_id', $id)->exists()) {
                 return 'PO belum memiliki varian.';
+            }
+
+            $supplierActive = DB::table('suppliers')
+                ->where('id', $po->supplier_id)
+                ->where('is_active', true)
+                ->exists();
+
+            if (! $supplierActive) {
+                return 'Supplier PO sudah tidak aktif. Ubah supplier sebelum mengirim PO.';
+            }
+
+            $inactiveItems = DB::table('purchase_order_items as i')
+                ->join('product_variants as v', 'v.id', '=', 'i.variant_id')
+                ->join('products as p', 'p.id', '=', 'v.product_id')
+                ->where('i.purchase_order_id', $id)
+                ->where(function ($q) {
+                    $q->where('v.status', '!=', 'active')
+                        ->orWhere('p.status', '!=', 'active')
+                        ->orWhereNotNull('v.merged_into_variant_id');
+                })
+                ->exists();
+
+            if ($inactiveItems) {
+                return 'Ada varian atau produk pada PO ini yang sudah tidak aktif atau sudah digabung. Perbaiki draft PO sebelum mengirim.';
             }
 
             DB::table('purchase_orders')->where('id', $id)->update([
@@ -426,21 +455,32 @@ class PurchaseOrderController extends Controller
     /** Hapus permanen hanya untuk draft. */
     public function destroy(int $id)
     {
-        $po = DB::table('purchase_orders')->where('id', $id)->first();
-        abort_if(! $po, 404);
+        $result = DB::transaction(function () use ($id) {
+            $po = DB::table('purchase_orders')->where('id', $id)->lockForUpdate()->first();
+            abort_if(! $po, 404);
 
-        if ($po->status !== 'draft') {
+            if ($po->status !== 'draft') {
+                return ['error' => 'Hanya PO berstatus Draft yang boleh dihapus. Gunakan Batalkan untuk PO lain.'];
+            }
+
+            // purchase_order_items ikut terhapus lewat cascadeOnDelete.
+            DB::table('purchase_orders')
+                ->where('id', $id)
+                ->where('status', 'draft')
+                ->delete();
+
+            return ['po_number' => $po->po_number];
+        });
+
+        if (isset($result['error'])) {
             return redirect()
                 ->route('purchase-orders.show', $id)
-                ->with('error', 'Hanya PO berstatus Draft yang boleh dihapus. Gunakan Batalkan untuk PO lain.');
+                ->with('error', $result['error']);
         }
-
-        // purchase_order_items ikut terhapus lewat cascadeOnDelete.
-        DB::table('purchase_orders')->where('id', $id)->delete();
 
         return redirect()
             ->route('purchase-orders.index')
-            ->with('success', "Draft {$po->po_number} dihapus.");
+            ->with('success', "Draft {$result['po_number']} dihapus.");
     }
 
     /* ------------------------------------------------------------------
@@ -472,8 +512,8 @@ class PurchaseOrderController extends Controller
                         })
                 ),
             ],
-            'items.*.qty_ordered' => ['required', 'integer', 'min:1'],
-            'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
+            'items.*.qty_ordered' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'items.*.unit_cost' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
         ], [
             'supplier_id.required' => 'Supplier wajib dipilih.',
             'expected_date.after_or_equal' => 'Estimasi tiba tidak boleh sebelum tanggal PO.',
@@ -562,18 +602,36 @@ class PurchaseOrderController extends Controller
                 ->all();
         }
 
-        // Harga beli terakhir tiap varian sebagai nilai awal.
-        $lastCost = DB::table('purchase_order_items')
-            ->select('variant_id')
-            ->selectRaw('MAX(unit_cost) AS cost')
-            ->groupBy('variant_id')
-            ->pluck('cost', 'variant_id');
+        // Harga beli terakhir tiap varian dari PO yang sah (bukan draft/dibatalkan).
+        $lastCost = [];
+        $recentPoItems = DB::table('purchase_order_items as poi')
+            ->join('purchase_orders as po', 'po.id', '=', 'poi.purchase_order_id')
+            ->whereNotIn('po.status', ['draft', 'cancelled'])
+            ->orderByDesc('po.order_date')
+            ->orderByDesc('po.id')
+            ->orderByDesc('poi.id')
+            ->get(['poi.variant_id', 'poi.unit_cost']);
+
+        foreach ($recentPoItems as $row) {
+            if (! array_key_exists($row->variant_id, $lastCost)) {
+                $lastCost[$row->variant_id] = (float) $row->unit_cost;
+            }
+        }
+
+        $draftVariantIds = collect($items)->pluck('id')->filter()->all();
 
         $variants = DB::table('product_variants as v')
             ->join('products as p', 'p.id', '=', 'v.product_id')
-            ->where('v.status', 'active')
-            ->where('p.status', 'active')
-            ->whereNull('v.merged_into_variant_id')
+            ->where(function ($q) use ($draftVariantIds) {
+                $q->where(function ($active) {
+                    $active->where('v.status', 'active')
+                        ->where('p.status', 'active')
+                        ->whereNull('v.merged_into_variant_id');
+                });
+                if ($draftVariantIds !== []) {
+                    $q->orWhereIn('v.id', $draftVariantIds);
+                }
+            })
             ->orderBy('p.name')
             ->orderBy('v.name')
             ->get(['v.id', 'p.name', 'v.name as variant', 'v.sku', 'v.unit', 'v.current_stock'])
@@ -588,14 +646,21 @@ class PurchaseOrderController extends Controller
             ])
             ->values();
 
+        $suppliers = DB::table('suppliers')
+            ->where(function ($q) use ($po) {
+                $q->where('is_active', true);
+                if ($po && $po->supplier_id) {
+                    $q->orWhere('id', $po->supplier_id);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
         return [
             'po' => $po,
             'items' => $items,
             'variants' => $variants,
-            'suppliers' => DB::table('suppliers')
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name']),
+            'suppliers' => $suppliers,
             'poNumber' => $po->po_number ?? $this->nextNumber(),
         ];
     }
@@ -607,10 +672,11 @@ class PurchaseOrderController extends Controller
 
         $last = DB::table('purchase_orders')
             ->where('po_number', 'like', $stamp . '%')
-            ->orderByDesc('po_number')
+            ->orderByDesc('id')
             ->value('po_number');
 
-        $next = $last ? ((int) substr($last, -3)) + 1 : 1;
+        $suffix = $last ? substr($last, strlen($stamp)) : '0';
+        $next = is_numeric($suffix) ? ((int) $suffix) + 1 : 1;
 
         return $stamp . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }

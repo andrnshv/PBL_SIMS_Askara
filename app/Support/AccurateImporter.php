@@ -326,7 +326,14 @@ class AccurateImporter
 
     private static function detectDelimiter(string $content): string
     {
-        $firstLine = strtok($content, "\r\n") ?: '';
+        $firstLine = '';
+        foreach (preg_split('/\r\n|\r|\n/', $content) ?: [] as $line) {
+            if (trim($line) !== '') {
+                $firstLine = $line;
+                break;
+            }
+        }
+
         $best = ',';
         $bestCount = 0;
 
@@ -416,11 +423,18 @@ class AccurateImporter
             return [null, 'Harga "' . mb_substr($raw, 0, 30) . '" bukan angka yang valid.'];
         }
 
-        if (strlen(explode('.', $number)[0]) > 13) {
+        $rawInt = ltrim(explode('.', $number)[0], '0');
+        if (strlen($rawInt) > 13) {
             return [null, 'Harga terlalu besar.'];
         }
 
-        return [number_format((float) $number, 2, '.', ''), null];
+        $formatted = number_format((float) $number, 2, '.', '');
+        $formattedInt = ltrim(explode('.', $formatted)[0], '0');
+        if (strlen($formattedInt) > 13) {
+            return [null, 'Harga terlalu besar.'];
+        }
+
+        return [$formatted, null];
     }
 
     /**
@@ -436,11 +450,11 @@ class AccurateImporter
             return $value;
         }
 
-        if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $value)) {
+        if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/', $value)) {
             return str_replace(['.', ','], ['', '.'], $value);
         }
 
-        if (preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $value)) {
+        if (preg_match('/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/', $value)) {
             return str_replace(',', '', $value);
         }
 
