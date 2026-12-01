@@ -26,7 +26,8 @@
         ->sort()
         ->values();
 
-    $hasFilter = request()->hasAny(['q', 'supplier', 'status', 'start', 'end']);
+    $hasFilter = collect(['q', 'supplier', 'status', 'start', 'end'])
+        ->contains(fn ($k) => request()->filled($k));
 @endphp
 
 <div class="flex h-full flex-col">
@@ -148,11 +149,13 @@
                 </div>
 
                 <p class="mt-3 text-2xl font-extrabold text-green-700">
-                    {{ number_format($stats['received'], 0, ',', '.') }}
+                    {{ number_format($stats['received'] + ($stats['closed_partial'] ?? 0), 0, ',', '.') }}
                     <span class="text-sm font-medium">PO</span>
                 </p>
 
-                <p class="mt-1 text-[11px] text-slate-500">Semua varian telah diterima</p>
+                <p class="mt-1 text-[11px] text-slate-500">
+                    {{ $stats['received'] }} diterima penuh · {{ $stats['closed_partial'] ?? 0 }} ditutup sebagian
+                </p>
             </div>
 
             {{-- Dibatalkan --}}

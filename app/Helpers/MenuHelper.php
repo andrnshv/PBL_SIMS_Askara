@@ -38,8 +38,10 @@ class MenuHelper
                 'name' => 'Stok',
                 'subItems' => [
                     ['name' => 'Daftar Stok', 'path' => '/stock'],
+                    ['name' => 'Riwayat Stok', 'path' => '/stock/history'],
                     ['name' => 'Stok Masuk', 'path' => '/stock/incoming', 'roles' => ['staff_gudang', 'staff_pembelian']],
-                    ['name' => 'Opname Stok', 'path' => '/stock/opname', 'roles' => ['staff_gudang', 'staff_pembelian', 'staff_penjualan'],],
+                    ['name' => 'Penerimaan Barang', 'path' => '/goods-receipts', 'roles' => ['staff_gudang', 'staff_pembelian']],
+                    ['name' => 'Opname Stok', 'path' => '/stock/opname', 'roles' => ['staff_gudang', 'staff_pembelian', 'staff_penjualan']],
                 ],
             ],
             [
@@ -154,7 +156,29 @@ class MenuHelper
             return request()->is('/');
         }
 
-        return request()->is($path);
+        if (request()->is($path)) {
+            return true;
+        }
+
+        // Sub-halaman resource (tidak termasuk '/stock' agar tidak bentrok dengan '/stock/history' dll).
+        $prefixRoutes = [
+            'products',
+            'purchase-orders',
+            'suppliers',
+            'accurate-migration',
+            'stock/opname',
+            'sales/history',
+        ];
+
+        if (in_array($path, $prefixRoutes, true) && request()->is($path . '/*')) {
+            return true;
+        }
+
+        if ($path === 'goods-receipts' && request()->is('stock/receipts/*')) {
+            return true;
+        }
+
+        return false;
     }
 
     public static function getIconSvg($iconName)

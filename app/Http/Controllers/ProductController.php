@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\SupabaseStorage;    
 use App\Models\Product;
-use App\Models\User;
+use App\Support\SqlHelper;
+use App\Support\SupabaseStorage;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -25,16 +26,20 @@ class ProductController extends Controller
         $query = Product::query()
             ->withCount([
                 'variants as variants_count' => function ($query) {
-                    $query->where('status', '!=', 'merged');
+                    $query->where('status', '!=', 'merged')
+                        ->whereNull('merged_into_variant_id');
                 },
             ]);
 
         if ($search !== '') {
-            $query->where(function ($query) use ($search) {
-                $query->where('name', 'ilike', "%{$search}%")
-                    ->orWhereHas('variants', function ($variants) use ($search) {
-                        $variants->where('name', 'ilike', "%{$search}%")
-                            ->orWhere('sku', 'ilike', "%{$search}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($search);
+
+            $query->where(function ($query) use ($like, $pattern) {
+                $query->where('name', $like, $pattern)
+                    ->orWhereHas('variants', function ($variants) use ($like, $pattern) {
+                        $variants->where('name', $like, $pattern)
+                            ->orWhere('sku', $like, $pattern);
                     });
             });
         }
@@ -156,31 +161,42 @@ class ProductController extends Controller
 
     public function destroy($id)
     {
-        $product = Product::findOrFail($id);
+        try {
+            $result = DB::transaction(function () use ($id) {
+                $product = Product::query()->lockForUpdate()->findOrFail($id);
 
-        if ($product->hasTransactionHistory()) {
+                if ($product->hasTransactionHistory()) {
+                    return [
+                        'error' => 'Produk "' . $product->name . '" tidak dapat dihapus karena variannya sudah memiliki stok atau riwayat transaksi. Ubah statusnya menjadi Tidak Aktif lewat menu Edit.',
+                    ];
+                }
+
+                $name = $product->name;
+
+                // Ambil path foto varian sebelum varian ikut terhapus (cascade).
+                $imagePaths = $product->variants()
+                    ->whereNotNull('image_path')
+                    ->pluck('image_path');
+
+                // Varian ikut terhapus otomatis (cascade di database).
+                $product->delete();
+
+                return ['name' => $name, 'imagePaths' => $imagePaths];
+            });
+        } catch (QueryException $e) {
             return redirect()
                 ->route('products.index')
-                ->with(
-                    'error',
-                    'Produk "' . $product->name . '" tidak dapat dihapus karena variannya sudah memiliki stok atau riwayat transaksi. Ubah statusnya menjadi Tidak Aktif lewat menu Edit.'
-                );
+                ->with('error', 'Produk tidak dapat dihapus karena variannya masih terhubung dengan data transaksi.');
         }
 
-        $name = $product->name;
-
-        // Ambil path foto varian sebelum varian ikut terhapus (cascade).
-        $imagePaths = $product->variants()
-            ->whereNotNull('image_path')
-            ->pluck('image_path');
-
-        // Varian ikut terhapus otomatis (cascade di database).
-        DB::transaction(function () use ($product) {
-            $product->delete();
-        });
+        if (isset($result['error'])) {
+            return redirect()
+                ->route('products.index')
+                ->with('error', $result['error']);
+        }
 
         // Bersihkan foto di bucket. Kegagalan hanya dicatat, tidak menggagalkan penghapusan.
-        foreach ($imagePaths as $path) {
+        foreach ($result['imagePaths'] as $path) {
             try {
                 SupabaseStorage::delete($path);
             } catch (\Throwable $e) {
@@ -190,7 +206,7 @@ class ProductController extends Controller
 
         return redirect()
             ->route('products.index')
-            ->with('success', 'Produk "' . $name . '" berhasil dihapus.');
+            ->with('success', 'Produk "' . $result['name'] . '" berhasil dihapus.');
     }
 
     // Daftar kategori yang sudah dipakai

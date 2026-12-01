@@ -3,8 +3,8 @@
 @section('content')
 
   @php
-    $filterStart = \Carbon\Carbon::parse($filter['start']);
-    $filterEnd   = \Carbon\Carbon::parse($filter['end']);
+    $filterStart = \Carbon\Carbon::parse($filter['start'])->locale('id');
+    $filterEnd   = \Carbon\Carbon::parse($filter['end'])->locale('id');
   @endphp
 
   {{-- Sapaan --}}

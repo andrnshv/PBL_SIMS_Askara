@@ -530,7 +530,7 @@
         x-cloak
         x-transition.opacity
         @keydown.escape.window="pickerOpen = false"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+        class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/40 p-4"
     >
         <div
             @click.outside="pickerOpen = false"
@@ -556,6 +556,7 @@
                     type="text"
                     x-model="pickerSearch"
                     x-ref="pickerInput"
+                    @keydown.enter.prevent
                     placeholder="Cari nama produk, varian, atau SKU..."
                     class="h-10 w-full rounded-md border border-slate-200 px-3 text-xs outline-none placeholder:text-slate-400 focus:border-[#4C8DF6]"
                 >

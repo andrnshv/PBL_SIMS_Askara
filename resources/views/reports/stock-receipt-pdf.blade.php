@@ -333,7 +333,7 @@
             <td width="50%">
                 <div class="info-label">TANGGAL PENERIMAAN</div>
                 <div class="info-value">
-                    {{ \Carbon\Carbon::parse($receipt->receipt_date)->format('d F Y') }}
+                    {{ \Carbon\Carbon::parse($receipt->receipt_date)->locale('id')->translatedFormat('d F Y') }}
                 </div>
             </td>
         </tr>
@@ -397,7 +397,12 @@
                     {{ ($receipt->status ?? 'posted') === 'voided' ? 'DIBATALKAN' : 'TERCATAT' }}
                 </div>
                 <div class="summary-description">
-                    Penerimaan barang telah tersimpan di sistem
+                    @if (($receipt->status ?? 'posted') === 'voided')
+                        Dibatalkan{{ !empty($receipt->voided_at) ? ' pada ' . \Carbon\Carbon::parse($receipt->voided_at)->format('d/m/Y H:i') : '' }}{{ !empty($receipt->voided_by_name) ? ' oleh ' . $receipt->voided_by_name : '' }}.
+                        {{ !empty($receipt->void_reason) ? 'Alasan: ' . $receipt->void_reason : '' }}
+                    @else
+                        Penerimaan barang telah tersimpan di sistem
+                    @endif
                 </div>
             </td>
         </tr>
@@ -419,10 +424,12 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th width="7%" class="text-center">NO.</th>
-                <th width="43%">PRODUK / VARIAN</th>
-                <th width="22%">SKU</th>
-                <th width="28%" class="text-right">JUMLAH DITERIMA</th>
+                <th width="6%" class="text-center">NO.</th>
+                <th width="34%">PRODUK / VARIAN</th>
+                <th width="16%">SKU</th>
+                <th width="14%" class="text-right">DITERIMA</th>
+                <th width="15%" class="text-right">HARGA BELI</th>
+                <th width="15%" class="text-right">SUBTOTAL</th>
             </tr>
         </thead>
 
@@ -450,15 +457,31 @@
                         </span>
                         {{ $item->unit }}
                     </td>
+
+                    <td class="text-right">
+                        {{ ($item->unit_cost ?? 0) > 0 ? 'Rp ' . number_format($item->unit_cost, 0, ',', '.') : '-' }}
+                    </td>
+
+                    <td class="text-right">
+                        {{ ($item->unit_cost ?? 0) > 0 ? 'Rp ' . number_format($item->qty_received * $item->unit_cost, 0, ',', '.') : '-' }}
+                    </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="4" class="empty">
+                    <td colspan="6" class="empty">
                         Tidak terdapat detail barang pada dokumen penerimaan ini.
                     </td>
                 </tr>
             @endforelse
         </tbody>
+        <tfoot>
+            <tr>
+                <td colspan="5" class="text-right" style="font-weight: bold; padding: 8px;">Total Nilai Penerimaan</td>
+                <td class="text-right" style="font-weight: bold; padding: 8px;">
+                    Rp {{ number_format($items->sum(fn ($i) => $i->qty_received * ($i->unit_cost ?? 0)), 0, ',', '.') }}
+                </td>
+            </tr>
+        </tfoot>
     </table>
 
     <!-- AREA TANDA TANGAN -->

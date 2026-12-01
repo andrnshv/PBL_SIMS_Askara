@@ -10,12 +10,22 @@
     $label = 'mb-1.5 block text-[11px] text-slate-500';
 
     $draft = $draft ?? [];
+
+    $oldItems = old('items');
+    if (is_array($oldItems)) {
+        $initial = collect($oldItems)->map(fn ($it) => [
+            'id' => (int) ($it['variant_id'] ?? 0),
+            'counted' => $it['counted'] ?? '',
+            'note' => $it['note'] ?? '',
+        ])->filter(fn ($it) => $it['id'] > 0)->values()->all();
+    }
 @endphp
 
 <form
     method="POST"
     action="{{ isset($opname) && $opname ? route('stock.opname.update', $opname->id) : route('stock.opname.store') }}"
     x-data="opnameForm(@js($variants), @js($initial))"
+    @submit="if (submitting) { $event.preventDefault(); } else { submitting = true; }"
     class="flex h-full flex-col"
 >
     @csrf
@@ -31,7 +41,7 @@
                     ['label' => 'Dashboard', 'url' => route('dashboard')],
                     ['label' => 'Stok', 'url' => route('stock.index')],
                     ['label' => 'Stok Opname', 'url' => route('stock.opname')],
-                    ['label' => 'Tambah Opname'],
+                    ['label' => isset($opname) && $opname ? 'Edit Opname' : 'Tambah Opname'],
                 ]" />
 
                 <h1 class="mt-2 text-3xl font-extrabold text-[#0A1E45]">
@@ -495,7 +505,7 @@
         x-cloak
         x-transition.opacity
         @keydown.escape.window="pickerOpen = false"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+        class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/40 p-4"
     >
         <div
             @click.outside="pickerOpen = false"
@@ -525,6 +535,7 @@
                     type="text"
                     x-model="pickerSearch"
                     x-ref="pickerInput"
+                    @keydown.enter.prevent
                     placeholder="Cari nama produk, varian, atau SKU..."
                     class="h-10 w-full rounded-md border border-slate-200 px-3 text-xs outline-none placeholder:text-slate-400 focus:border-[#4C8DF6]"
                 >
@@ -613,6 +624,7 @@
                 };
             }).filter(Boolean),
 
+            submitting: false,
             pickerOpen: false,
             pickerSearch: '',
 

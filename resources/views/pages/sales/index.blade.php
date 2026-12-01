@@ -1,7 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
-<div x-data="salesPage(@js($products), @js($taxRate), @js($rounding))" class="space-y-6">
+@php
+    $oldCart = collect(old('items', []))->map(fn ($it) => [
+        'id' => (int) ($it['variant_id'] ?? 0),
+        'qty' => (int) ($it['quantity'] ?? 1),
+    ])->filter(fn ($it) => $it['id'] > 0 && $it['qty'] > 0)->values()->all();
+@endphp
+<div x-data="salesPage(@js($products), @js($taxRate), @js($rounding), @js($oldCart), @js((string) old('amount_paid', '')))" class="space-y-6">
 
     {{-- Header --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -457,7 +463,7 @@
                     <form
                         method="POST"
                         action="{{ route('sales.store') }}"
-                        @submit="if (!canSubmit) $event.preventDefault()"
+                        @submit="if (!canSubmit || submitting) { $event.preventDefault(); } else { if (total === 0 && String(paid).trim() === '') { const inp = $el.querySelector('[name=amount_paid]'); if (inp) inp.value = '0'; paid = '0'; } submitting = true; }"
                     >
                         @csrf
 
@@ -499,8 +505,8 @@
                                         name="amount_paid"
                                         type="number"
                                         min="0"
-                                        step="1"
-                                        inputmode="numeric"
+                                        :step="roundingStep === 0 ? 'any' : '1'"
+                                        inputmode="decimal"
                                         x-model="paid"
                                         placeholder="0"
                                         class="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-3 text-sm text-gray-800 outline-none focus:border-blue-500 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
@@ -567,10 +573,10 @@
 
                         <button
                             type="submit"
-                            :disabled="!canSubmit"
+                            :disabled="!canSubmit || submitting"
                             class="w-full rounded-xl bg-[#0A1E45] px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
                         >
-                            Proses Transaksi
+                            <span x-text="submitting ? 'Memproses...' : 'Proses Transaksi'">Proses Transaksi</span>
                         </button>
 
                         <p class="mt-3 text-center text-xs text-gray-400">
@@ -586,7 +592,15 @@
 
 @push('scripts')
 <script>
-    function salesPage(products, taxRate = 0, rounding = {}) {
+    function salesPage(products, taxRate = 0, rounding = {}, initialCart = [], initialPaid = '') {
+        const restoredCart = Array.isArray(initialCart)
+            ? initialCart.map(item => {
+                const p = products.find(x => Number(x.id) === Number(item.id));
+                if (!p || Number(p.stock) <= 0) return null;
+                return { ...p, qty: Math.min(Number(item.qty) || 1, Number(p.stock)) };
+            }).filter(Boolean)
+            : [];
+
         return {
             products: products,
             taxRate: Number(taxRate) || 0,
@@ -594,8 +608,9 @@
             roundingMode: rounding.mode || 'nearest',
             search: '',
             category: 'Semua',
-            cart: [],
-            paid: '',
+            cart: restoredCart,
+            paid: initialPaid ?? '',
+            submitting: false,
 
             get categories() {
                 return [

@@ -22,6 +22,9 @@ class StockAlertService
             $variants = DB::table('product_variants as v')
                 ->join('products as p', 'p.id', '=', 'v.product_id')
                 ->whereIn('v.id', collect($changes)->pluck('variant_id'))
+                ->where('v.status', 'active')
+                ->where('p.status', 'active')
+                ->whereNull('v.merged_into_variant_id')
                 ->get(['v.id', 'v.sku', 'v.name as variant', 'v.unit', 'v.reorder_point', 'p.name as product'])
                 ->keyBy('id');
 
@@ -97,6 +100,10 @@ class StockAlertService
                     'note' => 'Masuk +' . $r->qty_received,
                 ])->all();
 
+            if (empty($rows)) {
+                return;
+            }
+
             self::send(
                 ['admin', 'staff_gudang'],
                 new StockNotificationMail('[Stok Masuk] ' . $receipt->receipt_no, 'Penerimaan barang ' . $receipt->receipt_no, $rows,
@@ -117,7 +124,8 @@ class StockAlertService
             ->all();
 
         $emails = $override ?: DB::table('users')
-            ->whereIn('role', $roles)   // sesuaikan jika nama kolomnya berbeda
+            ->whereIn('role', $roles)
+            ->where('is_active', true)
             ->whereNotNull('email')
             ->pluck('email')
             ->unique()

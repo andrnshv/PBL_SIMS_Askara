@@ -291,7 +291,6 @@
                                     @endif
                                 </div>
                             </td>
-                            </td>
                         </tr>
                     @empty
                         <tr>
@@ -378,7 +377,7 @@
     x-transition.opacity
     @keydown.escape.window="confirmDelete = false"
     @click.self="confirmDelete = false"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+    class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/50 px-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="delete-title"

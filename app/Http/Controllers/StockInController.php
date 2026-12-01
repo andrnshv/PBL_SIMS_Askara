@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SqlHelper;
+use App\Support\StockAlertService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Barryvdh\DomPDF\Facade\Pdf;
-use App\Support\StockAlertService;
 
 /**
  * Stok masuk = dokumen penerimaan barang (stock_receipts + stock_receipt_items).
@@ -46,11 +48,14 @@ class StockInController extends Controller
             ->selectRaw('(SELECT COALESCE(SUM(i.qty_received), 0) FROM stock_receipt_items i WHERE i.receipt_id = r.id) AS total_qty');
 
         if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('r.receipt_no', 'ilike', "%{$q}%")
-                    ->orWhere('r.delivery_ref', 'ilike', "%{$q}%")
-                    ->orWhere('s.name', 'ilike', "%{$q}%")
-                    ->orWhere('po.po_number', 'ilike', "%{$q}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($q);
+
+            $query->where(function ($sub) use ($like, $pattern) {
+                $sub->where('r.receipt_no', $like, $pattern)
+                    ->orWhere('r.delivery_ref', $like, $pattern)
+                    ->orWhere('s.name', $like, $pattern)
+                    ->orWhere('po.po_number', $like, $pattern);
             });
         }
 
@@ -80,12 +85,14 @@ class StockInController extends Controller
             ->leftJoin('suppliers as s', 's.id', '=', 'r.supplier_id')
             ->leftJoin('purchase_orders as po', 'po.id', '=', 'r.purchase_order_id')
             ->join('users as u', 'u.id', '=', 'r.received_by')
+            ->leftJoin('users as vu', 'vu.id', '=', 'r.voided_by')
             ->where('r.id', $id)
             ->first([
                 'r.*',
                 's.name as supplier',
                 'po.po_number',
                 'u.name as officer',
+                'vu.name as voided_by_name',
             ]);
 
         abort_if(! $receipt, 404);
@@ -119,12 +126,14 @@ class StockInController extends Controller
             ->leftJoin('suppliers as s', 's.id', '=', 'r.supplier_id')
             ->leftJoin('purchase_orders as po', 'po.id', '=', 'r.purchase_order_id')
             ->join('users as u', 'u.id', '=', 'r.received_by')
+            ->leftJoin('users as vu', 'vu.id', '=', 'r.voided_by')
             ->where('r.id', $id)
             ->first([
                 'r.*',
                 's.name as supplier',
                 'po.po_number',
                 'u.name as officer',
+                'vu.name as voided_by_name',
             ]);
 
         abort_if(! $receipt, 404);
@@ -142,6 +151,7 @@ class StockInController extends Controller
                 'v.sku',
                 'v.unit',
                 'i.qty_received',
+                'i.unit_cost',
             ]);
 
         // Menghitung jumlah baris barang.
@@ -175,8 +185,11 @@ class StockInController extends Controller
                 ->first();
 
             if (! $po) {
-                return redirect()
-                    ->route('purchase-orders.index')
+                $fallback = $request->user()?->hasRole('staff_pembelian')
+                    ? route('purchase-orders.index')
+                    : route('goods-receipts.index');
+
+                return redirect($fallback)
                     ->with('error', 'PO tidak ditemukan atau belum/sudah tidak bisa menerima barang.');
             }
 
@@ -270,13 +283,13 @@ class StockInController extends Controller
         $validated = $request->validate([
             'received_at' => ['required', 'date'],
             'warehouse' => ['nullable', 'in:' . StockController::WAREHOUSE],
-            'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')],
             'purchase_order_id' => ['nullable', 'integer', 'exists:purchase_orders,id'],
             'delivery_ref' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.variant_id' => ['required', 'integer', 'distinct', 'min:1'],
-            'items.*.qty' => ['required', 'integer', 'min:1'],
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:2147483647'],
         ], [
             'items.required' => 'Pilih minimal satu varian.',
             'items.min' => 'Pilih minimal satu varian.',
@@ -296,6 +309,44 @@ class StockInController extends Controller
                 'variant_id' => (int) $i['variant_id'],
                 'qty' => (int) $i['qty'],
             ]);
+
+            // Kunci PO (jika ada) SEBELUM mengunci product_variants agar urutan lock konsisten dengan void().
+            $poId = $validated['purchase_order_id'] ?? null;
+            $po = null;
+            $poItems = collect();
+            $supplierId = $validated['supplier_id'] ?? null;
+
+            if ($poId) {
+                $po = DB::table('purchase_orders')
+                    ->where('id', $poId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! in_array($po->status, ['ordered', 'partial'], true)) {
+                    throw ValidationException::withMessages([
+                        'items' => 'PO ini tidak dapat menerima barang (status: ' . $po->status . ').',
+                    ]);
+                }
+
+                $supplierId = $po->supplier_id;
+
+                $poItems = DB::table('purchase_order_items')
+                    ->where('purchase_order_id', $poId)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('variant_id');
+            } elseif ($supplierId) {
+                $supplierActive = DB::table('suppliers')
+                    ->where('id', $supplierId)
+                    ->where('is_active', true)
+                    ->exists();
+
+                if (! $supplierActive) {
+                    throw ValidationException::withMessages([
+                        'supplier_id' => 'Supplier yang dipilih sudah tidak aktif.',
+                    ]);
+                }
+            }
 
             // Kunci varian (urut ID) agar stok konsisten.
             $variants = DB::table('product_variants as v')
@@ -325,6 +376,12 @@ class StockInController extends Controller
             foreach ($items as $item) {
                 $v = $variants->get($item['variant_id']);
 
+                if ((int) $v->current_stock + $item['qty'] > 2147483647) {
+                    throw ValidationException::withMessages([
+                        'items' => "Stok {$v->product_name} - {$v->variant_name} melebihi batas maksimum sistem.",
+                    ]);
+                }
+
                 if (
                     $v->variant_status !== 'active' ||
                     $v->product_status !== 'active' ||
@@ -337,30 +394,7 @@ class StockInController extends Controller
             }
 
             // Jika berasal dari PO: cek sisa jumlah tiap varian.
-            $poId = $validated['purchase_order_id'] ?? null;
-            $poItems = collect();
-            $supplierId = $validated['supplier_id'] ?? null;
-
             if ($poId) {
-                $po = DB::table('purchase_orders')
-                    ->where('id', $poId)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! in_array($po->status, ['ordered', 'partial'], true)) {
-                    throw ValidationException::withMessages([
-                        'items' => 'PO ini tidak dapat menerima barang (status: ' . $po->status . ').',
-                    ]);
-                }
-
-                $supplierId = $po->supplier_id;
-
-                $poItems = DB::table('purchase_order_items')
-                    ->where('purchase_order_id', $poId)
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('variant_id');
-
                 $hasOver = false;
 
                 foreach ($items as $item) {
@@ -371,6 +405,12 @@ class StockInController extends Controller
                     if (! $poItem) {
                         throw ValidationException::withMessages([
                             'items' => "Varian {$label} tidak ada di PO {$po->po_number}.",
+                        ]);
+                    }
+
+                    if ((int) $poItem->qty_received + $item['qty'] > 2147483647) {
+                        throw ValidationException::withMessages([
+                            'items' => "Jumlah diterima untuk {$label} melebihi batas maksimum sistem.",
                         ]);
                     }
 
@@ -520,13 +560,13 @@ class StockInController extends Controller
                     ->orderBy('variant_id')
                     ->get();
 
-                // Kunci varian (urut ID) agar stok konsisten.
+                // Kunci varian (urut ID) agar stok & cost_price konsisten.
                 $variants = DB::table('product_variants as v')
                     ->join('products as p', 'p.id', '=', 'v.product_id')
                     ->whereIn('v.id', $items->pluck('variant_id'))
                     ->orderBy('v.id')
                     ->lockForUpdate()
-                    ->get(['v.id', 'v.current_stock', 'v.name as variant_name', 'p.name as product_name'])
+                    ->get(['v.id', 'v.current_stock', 'v.cost_price', 'v.name as variant_name', 'p.name as product_name'])
                     ->keyBy('id');
 
                 // Stok tidak boleh jadi minus (barang mungkin sudah terjual).
@@ -545,11 +585,60 @@ class StockInController extends Controller
                 foreach ($items as $item) {
                     $v = $variants->get($item->variant_id);
                     $before = (int) $v->current_stock;
-                    $after = $before - (int) $item->qty_received;
+                    $qty = (int) $item->qty_received;
+                    $after = $before - $qty;
+
+                    $updateData = [
+                        'current_stock' => $after,
+                        'updated_at' => $now,
+                    ];
+
+                    $unitCost = (float) ($item->unit_cost ?? 0);
+                    if ($receipt->purchase_order_id && $unitCost > 0) {
+                        $oldCost = (float) ($v->cost_price ?? 0);
+                        $newCost = null;
+
+                        $receiptMovementId = (int) (DB::table('stock_movements')
+                            ->where('reference_type', 'stock_receipt')
+                            ->where('reference_id', $id)
+                            ->where('variant_id', $item->variant_id)
+                            ->where('movement_type', 'receipt')
+                            ->value('id') ?? 0);
+
+                        $hasInterveningMovements = $receiptMovementId > 0
+                            ? DB::table('stock_movements')
+                                ->where('variant_id', $item->variant_id)
+                                ->where('id', '>', $receiptMovementId)
+                                ->exists()
+                            : true;
+
+                        if ($after > 0 && ! $hasInterveningMovements) {
+                            $remainingValue = ($before * $oldCost) - ($qty * $unitCost);
+                            if ($remainingValue > 0) {
+                                $newCost = round($remainingValue / $after, 2);
+                            }
+                        }
+
+                        if ($newCost === null) {
+                            $lastPostedCost = DB::table('stock_receipt_items as ri')
+                                ->join('stock_receipts as sr', 'sr.id', '=', 'ri.receipt_id')
+                                ->where('ri.variant_id', $item->variant_id)
+                                ->where('sr.id', '!=', $id)
+                                ->where('sr.status', 'posted')
+                                ->whereNotNull('sr.purchase_order_id')
+                                ->where('ri.unit_cost', '>', 0)
+                                ->orderByDesc('sr.id')
+                                ->value('ri.unit_cost');
+
+                            $newCost = $lastPostedCost !== null ? round((float) $lastPostedCost, 2) : 0.0;
+                        }
+
+                        $updateData['cost_price'] = $newCost;
+                    }
 
                     DB::table('product_variants')
                         ->where('id', $item->variant_id)
-                        ->update(['current_stock' => $after, 'updated_at' => $now]);
+                        ->update($updateData);
 
                     DB::table('stock_movements')->insert([
                         'variant_id' => $item->variant_id,
@@ -642,10 +731,11 @@ class StockInController extends Controller
 
         $last = DB::table('stock_receipts')
             ->where('receipt_no', 'like', $stamp . '%')
-            ->orderByDesc('receipt_no')
+            ->orderByDesc('id')
             ->value('receipt_no');
 
-        $next = $last ? ((int) substr($last, -3)) + 1 : 1;
+        $suffix = $last ? substr($last, strlen($stamp)) : '0';
+        $next = is_numeric($suffix) ? ((int) $suffix) + 1 : 1;
 
         return $stamp . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }

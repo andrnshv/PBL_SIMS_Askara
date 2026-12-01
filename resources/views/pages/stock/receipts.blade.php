@@ -7,14 +7,20 @@
     <header class="border-b border-slate-200 bg-white px-8 py-5">
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
+                @php
+                    $canPo = auth()->user()?->hasRole('staff_pembelian');
+                    $crumbs = [['label' => 'Dashboard', 'url' => route('dashboard')]];
+                    if ($canPo) {
+                        $crumbs[] = ['label' => 'Pembelian', 'url' => route('purchase-orders.index')];
+                    } else {
+                        $crumbs[] = ['label' => 'Stok', 'url' => route('stock.index')];
+                    }
+                    $crumbs[] = ['label' => 'Penerimaan Barang'];
+                @endphp
 
-                <x-ui.breadcrumb :items="[
-                    ['label' => 'Dashboard', 'url' => route('dashboard')],
-                    ['label' => 'Pembelian', 'url' => route('purchase-orders.index')],
-                    ['label' => 'Penerimaan Barang'],
-                ]" />
+                <x-ui.breadcrumb :items="$crumbs" />
 
-                <h1 class="mt-2 text-3xl font-extrabold text-[#0A1E45]">Purchase Order</h1>
+                <h1 class="mt-2 text-3xl font-extrabold text-[#0A1E45]">Penerimaan Barang</h1>
                 <p class="mt-1 text-xs text-slate-500">
                     Dokumen penerimaan barang yang sudah menambah stok.
                 </p>
@@ -28,11 +34,31 @@
     </header>
 
     <main class="flex-1 overflow-y-auto bg-[#EEF2FB] px-8 py-6">
+        @if ($errors->any())
+            <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
+        @if (session('error'))
+            <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if (session('success'))
+            <div class="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-xs text-green-700">
+                {{ session('success') }}
+            </div>
+        @endif
+
         <div class="mb-5 flex gap-6 border-b border-slate-200 text-sm">
-            <a href="{{ route('purchase-orders.index') }}"
-               class="-mb-px border-b-2 border-transparent px-1 pb-3 text-slate-500 hover:text-[#0A1E45]">
-                Purchase Order
-            </a>
+            @if ($canPo)
+                <a href="{{ route('purchase-orders.index') }}"
+                   class="-mb-px border-b-2 border-transparent px-1 pb-3 text-slate-500 hover:text-[#0A1E45]">
+                    Purchase Order
+                </a>
+            @endif
             <span aria-current="page" class="-mb-px border-b-2 border-[#4C8DF6] px-1 pb-3 font-medium text-[#4C8DF6]">
                 Penerimaan barang
             </span>

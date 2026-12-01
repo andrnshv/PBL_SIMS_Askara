@@ -59,6 +59,7 @@
                         fill="currentColor" />
                 </svg>
             </button>
+        </div>
 
         <!-- Application Menu (mobile) and Right Side Actions (desktop) -->
         <div :class="isApplicationMenuOpen ? 'flex' : 'hidden'"

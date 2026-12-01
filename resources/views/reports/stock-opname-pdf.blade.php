@@ -490,8 +490,7 @@
                             : ($item->difference < 0
                                 ? 'difference-negative'
                                 : 'difference-zero') }}">
-                            {{ $item->difference > 0 ? '+' : '' }}
-                            {{ number_format($item->difference, 0, ',', '.') }}
+                            {{ $item->difference > 0 ? '+' : '' }}{{ number_format($item->difference, 0, ',', '.') }}
                         </span>
                         <br>
                         <span class="variant-name">{{ $item->unit }}</span>

@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Support\AccurateImporter;
 use App\Support\AccurateImportException;
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -118,10 +119,11 @@ class AccurateMigrationController extends Controller
         }
 
         if ($q !== '') {
-            $like = '%' . mb_strtolower(addcslashes($q, '%_\\')) . '%';
-            $query->where(function ($sub) use ($like) {
-                $sub->whereRaw('lower(accurate_code) like ?', [$like])
-                    ->orWhereRaw('lower(accurate_name) like ?', [$like]);
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($q);
+            $query->where(function ($sub) use ($like, $pattern) {
+                $sub->where('accurate_code', $like, $pattern)
+                    ->orWhere('accurate_name', $like, $pattern);
             });
         }
 
@@ -136,6 +138,7 @@ class AccurateMigrationController extends Controller
         $variants = DB::table('product_variants as v')
             ->join('products as p', 'p.id', '=', 'v.product_id')
             ->where('v.status', 'active')
+            ->where('p.status', 'active')
             ->whereNull('v.merged_into_variant_id')
             ->orderBy('p.name')
             ->orderBy('v.name')
@@ -156,18 +159,20 @@ class AccurateMigrationController extends Controller
 
         $suggestions = $codes === []
             ? []
-            : DB::table('product_variants')
-                ->selectRaw('lower(sku) AS sku_key, MIN(id) AS variant_id')
-                ->whereIn(DB::raw('lower(sku)'), $codes)
-                ->where('status', 'active')
-                ->whereNull('merged_into_variant_id')
-                ->groupBy(DB::raw('lower(sku)'))
+            : DB::table('product_variants as v')
+                ->join('products as p', 'p.id', '=', 'v.product_id')
+                ->selectRaw('lower(v.sku) AS sku_key, MIN(v.id) AS variant_id')
+                ->whereIn(DB::raw('lower(v.sku)'), $codes)
+                ->where('v.status', 'active')
+                ->where('p.status', 'active')
+                ->whereNull('v.merged_into_variant_id')
+                ->groupBy(DB::raw('lower(v.sku)'))
                 ->pluck('variant_id', 'sku_key')
                 ->map(fn ($id) => (string) $id)
                 ->all();
 
         $products = $request->user()->isAdmin()
-            ? DB::table('products')->orderBy('name')->get(['id', 'name'])
+            ? DB::table('products')->where('status', 'active')->orderBy('name')->get(['id', 'name'])
                 ->map(fn ($p) => ['id' => (string) $p->id, 'name' => $p->name])->values()
             : collect();
 
@@ -191,9 +196,15 @@ class AccurateMigrationController extends Controller
         $item = DB::transaction(function () use ($id, $validated, $userId) {
             $item = $this->lockItem($id, [AccurateItem::STATUS_UNMAPPED, AccurateItem::STATUS_MAPPED], 'dipetakan');
 
-            $variant = ProductVariant::query()->find($validated['variant_id']);
+            $variant = ProductVariant::query()->with('product')->find($validated['variant_id']);
 
-            if (! $variant || $variant->status !== 'active' || $variant->merged_into_variant_id !== null) {
+            if (
+                ! $variant
+                || $variant->status !== 'active'
+                || $variant->merged_into_variant_id !== null
+                || ! $variant->product
+                || $variant->product->status !== 'active'
+            ) {
                 throw ValidationException::withMessages([
                     'variant_id' => 'Varian tujuan tidak ditemukan atau tidak aktif.',
                 ]);
@@ -210,28 +221,51 @@ class AccurateMigrationController extends Controller
     /** Buat produk/varian baru dari data Accurate, lalu petakan (khusus Admin). */
     public function createVariant(Request $request, $id)
     {
+        $selectedProductId = $request->filled('product_id') ? (int) $request->input('product_id') : null;
+
         $request->merge([
             'sku'  => trim((string) $request->input('sku')),
-            'unit' => trim((string) $request->input('unit')),
+            'unit' => mb_strtolower(trim((string) $request->input('unit'))),
+            'product_name' => $selectedProductId
+                ? null
+                : ($request->filled('product_name') ? trim((string) $request->input('product_name')) : null),
         ]);
 
+        $variantNameRules = ['required', 'string', 'max:255'];
+        if ($selectedProductId) {
+            $variantNameRules[] = Rule::unique('product_variants', 'name')->where(
+                fn ($q) => $q->where('product_id', $selectedProductId)
+                    ->where('status', '!=', 'merged')
+                    ->whereNull('merged_into_variant_id')
+            );
+        }
+
         $validated = $request->validate([
-            'product_id'    => ['nullable', 'integer', 'exists:products,id'],
-            'product_name'  => ['required_without:product_id', 'nullable', 'string', 'max:255'],
-            'variant_name'  => ['required', 'string', 'max:255'],
+            'product_id'    => ['nullable', 'integer', Rule::exists('products', 'id')->where('status', 'active')],
+            'product_name'  => [
+                'required_without:product_id',
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('products', 'name'),
+            ],
+            'variant_name'  => $variantNameRules,
             'sku'           => ['required', 'string', 'max:100', Rule::unique('product_variants', 'sku')],
             'unit'          => ['required', 'string', 'max:50'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
         ], [
-            'product_id.exists'             => 'Produk yang dipilih tidak ditemukan.',
+            'product_id.exists'             => 'Produk yang dipilih tidak ditemukan atau tidak aktif.',
             'product_name.required_without' => 'Isi nama produk baru atau pilih produk yang sudah ada.',
+            'product_name.unique'           => 'Nama produk sudah terdaftar.',
             'variant_name.required'         => 'Nama varian wajib diisi.',
+            'variant_name.unique'           => 'Nama varian sudah dipakai di produk ini.',
             'sku.required'                  => 'SKU wajib diisi.',
             'sku.unique'                    => 'SKU sudah digunakan oleh varian lain.',
             'unit.required'                 => 'Satuan wajib diisi.',
             'selling_price.required'        => 'Harga jual wajib diisi.',
             'selling_price.numeric'         => 'Harga jual harus berupa angka.',
             'selling_price.min'             => 'Harga jual tidak boleh negatif.',
+            'selling_price.max'             => 'Harga jual terlalu besar.',
         ]);
 
         $userId = $this->actor()->id;
@@ -318,8 +352,10 @@ class AccurateMigrationController extends Controller
 
         [$verified, $skipped] = DB::transaction(function () use ($batch, $validated, $userId) {
             $items = AccurateItem::query()
+                ->with(['variant.product'])
                 ->where('batch_id', $batch->id)
                 ->whereIn('id', $validated['ids'])
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
 
@@ -399,6 +435,18 @@ class AccurateMigrationController extends Controller
                     'verified_at'    => null,
                 ]);
             } else {
+                $duplicateExists = AccurateItem::query()
+                    ->where('id', '!=', $item->id)
+                    ->where('mapping_status', '!=', AccurateItem::STATUS_REJECTED)
+                    ->whereRaw('lower(accurate_code) = ?', [mb_strtolower($item->accurate_code)])
+                    ->exists();
+
+                if ($duplicateExists) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Kode "' . $item->accurate_code . '" sudah aktif di batch lain sehingga item yang ditolak tidak dapat dibuka kembali.',
+                    ]);
+                }
+
                 $this->resetToUnmapped($item);
             }
 
@@ -454,9 +502,17 @@ class AccurateMigrationController extends Controller
     /** Varian hasil pemetaan harus masih aktif dan belum digabung saat diverifikasi. */
     private function assertVariantUsable(AccurateItem $item): void
     {
-        $variant = $item->mapped_variant_id ? ProductVariant::query()->find($item->mapped_variant_id) : null;
+        $variant = $item->mapped_variant_id
+            ? ProductVariant::query()->with('product')->find($item->mapped_variant_id)
+            : null;
 
-        if (! $variant || $variant->status !== 'active' || $variant->merged_into_variant_id !== null) {
+        if (
+            ! $variant
+            || $variant->status !== 'active'
+            || $variant->merged_into_variant_id !== null
+            || ! $variant->product
+            || $variant->product->status !== 'active'
+        ) {
             throw ValidationException::withMessages([
                 'status' => 'Varian hasil pemetaan item "' . $item->accurate_code
                     . '" tidak aktif atau sudah digabung. Petakan ulang sebelum verifikasi.',

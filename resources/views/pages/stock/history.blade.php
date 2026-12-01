@@ -22,6 +22,12 @@
     </header>
 
     <main class="space-y-4 px-8 py-6">
+        @if ($errors->any())
+            <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
         <section class="rounded-xl border border-slate-200 bg-white p-6">
             <form method="GET"
                   action="{{ route('stock.history') }}"
@@ -152,16 +158,16 @@
 
                                 <td class="px-3 py-4 font-semibold
                                     {{ $m['delta'] > 0 ? 'text-emerald-600' : ($m['delta'] < 0 ? 'text-red-600' : 'text-slate-600') }}">
-                                    {{ $m['delta'] > 0 ? '+' : '' }}{{ $m['delta'] }}
+                                    {{ $m['delta'] > 0 ? '+' : '' }}{{ number_format($m['delta'], 0, ',', '.') }}
                                     {{ $m['unit'] }}
                                 </td>
 
                                 <td class="px-3 py-4">
-                                    {{ $m['before'] }} {{ $m['unit'] }}
+                                    {{ number_format($m['before'], 0, ',', '.') }} {{ $m['unit'] }}
                                 </td>
 
                                 <td class="px-3 py-4">
-                                    {{ $m['after'] }} {{ $m['unit'] }}
+                                    {{ number_format($m['after'], 0, ',', '.') }} {{ $m['unit'] }}
                                 </td>
 
                                 <td class="px-3 py-4">

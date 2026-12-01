@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
@@ -18,9 +19,20 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $throttleKey = strtolower((string) $credentials['email']) . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()
+                ->withErrors(['email' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik."])
+                ->onlyInput('email');
+        }
+
         $remember = $request->boolean('remember');
 
         if (Auth::attempt($credentials + ['is_active' => true], $remember)) {
+            RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
             $request->user()
@@ -30,6 +42,8 @@ class AuthController extends Controller
             return redirect()->intended(route('dashboard'))
                 ->with('success', 'Berhasil login.');
         }
+
+        RateLimiter::hit($throttleKey, 60);
 
         return back()
             ->withErrors(['email' => 'Email atau password salah, atau akun tidak aktif.'])

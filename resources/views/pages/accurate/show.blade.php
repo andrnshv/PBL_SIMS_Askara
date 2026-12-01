@@ -29,11 +29,16 @@
 
         get filtered() {
             const q = this.search.toLowerCase();
-            return this.variants.filter(v => v.label.toLowerCase().includes(q)).slice(0, 100);
+            const list = this.variants.filter(v => v.label.toLowerCase().includes(q)).slice(0, 100);
+            if (this.variantId && !list.some(v => v.id === this.variantId)) {
+                const selected = this.variants.find(v => v.id === this.variantId);
+                if (selected) list.unshift(selected);
+            }
+            return list;
         },
         openMap(item) {
             this.modal = item; this.mode = 'map'; this.tab = 'existing'; this.search = ''; this.newProductId = '';
-            this.variantId = this.suggestions[item.code.toLowerCase()] ?? '';
+            this.variantId = item.mapped_variant_id || this.suggestions[item.code.toLowerCase()] || '';
         },
         openReject(item) { this.modal = item; this.mode = 'reject'; },
         close() { this.modal = null; }
@@ -159,6 +164,7 @@
                                 $payload = [
                                     'id' => $it->id, 'code' => $it->accurate_code, 'name' => $it->accurate_name,
                                     'unit' => $it->accurate_unit, 'price' => $it->accurate_price,
+                                    'mapped_variant_id' => $it->mapped_variant_id ? (string) $it->mapped_variant_id : '',
                                 ];
                             @endphp
                             <tr class="border-b border-slate-100 align-top hover:bg-slate-50/70">
@@ -337,7 +343,7 @@
                                 </div>
                                 <div x-show="newProductId === ''">
                                     <label class="block text-xs font-semibold text-slate-700">Nama produk baru</label>
-                                    <input type="text" name="product_name" :value="modal.name" maxlength="255"
+                                    <input type="text" name="product_name" :value="modal.name" :disabled="newProductId !== ''" maxlength="255"
                                            class="mt-1 h-10 w-full rounded-md border border-slate-200 px-3 text-xs">
                                 </div>
                                 <div class="grid grid-cols-2 gap-3">

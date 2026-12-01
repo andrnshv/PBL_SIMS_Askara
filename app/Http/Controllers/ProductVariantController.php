@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Support\SupabaseStorage;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,23 +36,35 @@ class ProductVariantController extends Controller
                 'max:255',
                 Rule::unique('product_variants', 'sku'),
             ],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('product_variants', 'name')->where(
+                    fn ($q) => $q->where('product_id', $id)
+                        ->where('status', '!=', 'merged')
+                        ->whereNull('merged_into_variant_id')
+                ),
+            ],
             'unit' => ['required', 'string', 'max:50'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
-            'reorder_point' => ['required', 'integer', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'reorder_point' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'sku.required' => 'SKU wajib diisi.',
             'sku.unique' => 'SKU sudah digunakan oleh varian lain.',
             'name.required' => 'Nama varian wajib diisi.',
+            'name.unique' => 'Nama varian sudah dipakai di produk ini.',
             'unit.required' => 'Satuan wajib diisi.',
             'selling_price.required' => 'Harga jual wajib diisi.',
             'selling_price.numeric' => 'Harga jual harus berupa angka.',
             'selling_price.min' => 'Harga jual tidak boleh negatif.',
+            'selling_price.max' => 'Harga jual terlalu besar.',
             'reorder_point.required' => 'Reorder point wajib diisi.',
             'reorder_point.integer' => 'Reorder point harus berupa bilangan bulat.',
             'reorder_point.min' => 'Reorder point tidak boleh negatif.',
+            'reorder_point.max' => 'Reorder point terlalu besar.',
             'status.required' => 'Status varian wajib dipilih.',
             'status.in' => 'Status varian tidak valid.',
             'image.image' => 'File harus berupa gambar.',
@@ -103,7 +116,7 @@ class ProductVariantController extends Controller
         abort_if(!$variant, 404);
 
         // Varian yang sudah digabung tidak dapat diedit.
-        abort_if($variant->status === 'merged', 404);
+        abort_if($variant->status === 'merged' || $variant->merged_into_variant_id !== null, 404);
 
         return view('pages.products.variants.edit', [
             'product' => $product,
@@ -128,7 +141,7 @@ class ProductVariantController extends Controller
         abort_if(!$variant, 404);
 
         // Varian yang sudah digabung tidak dapat diedit.
-        abort_if($variant->status === 'merged', 404);
+        abort_if($variant->status === 'merged' || $variant->merged_into_variant_id !== null, 404);
 
         $request->merge([
             'unit' => $this->normalizeUnit((string) $request->input('unit')),
@@ -138,17 +151,31 @@ class ProductVariantController extends Controller
             'sku' => [
                 'required',
                 'string',
-                'max:100',
+                'max:255',
                 Rule::unique('product_variants', 'sku')->ignore($variantId, 'id'),
             ],
-            'name' => ['required', 'string', 'max:255'],
             'unit' => ['required', 'string', 'max:50'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
-            'reorder_point' => ['required', 'integer', 'min:0'],
+            'selling_price' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
+            'reorder_point' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_image' => ['nullable', 'boolean'],
         ], [
+            'sku.required' => 'SKU wajib diisi.',
+            'sku.max' => 'SKU maksimal 255 karakter.',
+            'sku.unique' => 'SKU sudah digunakan oleh varian lain.',
+            'unit.required' => 'Satuan wajib diisi.',
+            'unit.max' => 'Satuan maksimal 50 karakter.',
+            'selling_price.required' => 'Harga jual wajib diisi.',
+            'selling_price.numeric' => 'Harga jual harus berupa angka.',
+            'selling_price.min' => 'Harga jual tidak boleh negatif.',
+            'selling_price.max' => 'Harga jual terlalu besar.',
+            'reorder_point.required' => 'Reorder point wajib diisi.',
+            'reorder_point.integer' => 'Reorder point harus berupa bilangan bulat.',
+            'reorder_point.min' => 'Reorder point tidak boleh negatif.',
+            'reorder_point.max' => 'Reorder point terlalu besar.',
+            'status.required' => 'Status varian wajib dipilih.',
+            'status.in' => 'Status varian tidak valid.',
             'image.image' => 'File harus berupa gambar.',
             'image.mimes' => 'Foto harus berformat JPG, PNG, atau WEBP.',
             'image.max' => 'Ukuran foto maksimal 2 MB.',
@@ -166,21 +193,32 @@ class ProductVariantController extends Controller
             $imagePath = null;
         }
 
-        // Perbarui data tanpa mengubah current_stock.
+        // Perbarui data tanpa mengubah current_stock dan tanpa mengubah name (name lewat ProductRenameController).
         try {
-            DB::table('product_variants')
-                ->where('id', $variantId)
-                ->where('product_id', $id)
-                ->update([
-                    'sku' => $validated['sku'],
-                    'name' => $validated['name'],
-                    'unit' => $validated['unit'],
-                    'selling_price' => $validated['selling_price'],
-                    'reorder_point' => $validated['reorder_point'],
-                    'status' => $validated['status'],
-                    'image_path' => $imagePath,
-                    'updated_at' => now(),
-                ]);
+            DB::transaction(function () use ($variantId, $id, $validated, $imagePath) {
+                $locked = DB::table('product_variants')
+                    ->where('id', $variantId)
+                    ->where('product_id', $id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $locked || $locked->status === 'merged' || $locked->merged_into_variant_id !== null) {
+                    abort(404);
+                }
+
+                DB::table('product_variants')
+                    ->where('id', $variantId)
+                    ->where('product_id', $id)
+                    ->update([
+                        'sku' => $validated['sku'],
+                        'unit' => $validated['unit'],
+                        'selling_price' => $validated['selling_price'],
+                        'reorder_point' => $validated['reorder_point'],
+                        'status' => $validated['status'],
+                        'image_path' => $imagePath,
+                        'updated_at' => now(),
+                    ]);
+            });
         } catch (\Throwable $e) {
             $this->deleteImage($newPath);
             throw $e;
@@ -198,41 +236,49 @@ class ProductVariantController extends Controller
 
     public function destroy($id, $variantId)
     {
-        $variant = ProductVariant::query()
-            ->where('id', $variantId)
-            ->where('product_id', $id)
-            ->firstOrFail();
+        try {
+            $result = DB::transaction(function () use ($id, $variantId) {
+                $variant = ProductVariant::query()
+                    ->where('id', $variantId)
+                    ->where('product_id', $id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-        if ($variant->isMerged()) {
+                if ($variant->isMerged()) {
+                    return [
+                        'error' => 'Varian "' . $variant->name . '" sudah digabungkan ke varian lain sehingga tidak dapat dihapus. Riwayatnya dipertahankan.',
+                    ];
+                }
+
+                if ($variant->hasTransactionHistory()) {
+                    return [
+                        'error' => 'Varian "' . $variant->name . '" tidak dapat dihapus karena sudah memiliki stok atau riwayat transaksi. Ubah statusnya menjadi Tidak Aktif lewat menu Edit.',
+                    ];
+                }
+
+                $name = $variant->name;
+                $imagePath = $variant->image_path;
+                $variant->delete();
+
+                return ['name' => $name, 'imagePath' => $imagePath];
+            });
+        } catch (QueryException $e) {
             return redirect()
                 ->route('products.show', $id)
-                ->with(
-                    'error',
-                    'Varian "' . $variant->name . '" sudah digabungkan ke varian lain sehingga tidak dapat dihapus. Riwayatnya dipertahankan.'
-                );
+                ->with('error', 'Varian tidak dapat dihapus karena masih terhubung dengan data transaksi.');
         }
 
-        if ($variant->hasTransactionHistory()) {
+        if (isset($result['error'])) {
             return redirect()
                 ->route('products.show', $id)
-                ->with(
-                    'error',
-                    'Varian "' . $variant->name . '" tidak dapat dihapus karena sudah memiliki stok atau riwayat transaksi. Ubah statusnya menjadi Tidak Aktif lewat menu Edit.'
-                );
+                ->with('error', $result['error']);
         }
 
-        $name = $variant->name;
-        $imagePath = $variant->image_path;
-
-        DB::transaction(function () use ($variant) {
-            $variant->delete();
-        });
-
-        $this->deleteImage($imagePath);
+        $this->deleteImage($result['imagePath']);
 
         return redirect()
             ->route('products.show', $id)
-            ->with('success', 'Varian "' . $name . '" berhasil dihapus.');
+            ->with('success', 'Varian "' . $result['name'] . '" berhasil dihapus.');
     }
 
     // Unggah foto ke bucket Supabase. Mengembalikan path, atau null jika tidak ada file.

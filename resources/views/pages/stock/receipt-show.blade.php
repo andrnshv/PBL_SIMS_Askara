@@ -3,15 +3,21 @@
 @section('title', 'Detail Penerimaan Barang')
 
 @section('content')
-<div class="min-h-full bg-[#EEF2FB]" x-data="{ voidOpen: false }">
+@php
+    $canPo = auth()->user()?->hasRole('staff_pembelian');
+    $crumbs = [['label' => 'Dashboard', 'url' => route('dashboard')]];
+    if ($canPo) {
+        $crumbs[] = ['label' => 'Pembelian', 'url' => route('purchase-orders.index')];
+    } else {
+        $crumbs[] = ['label' => 'Stok', 'url' => route('stock.index')];
+    }
+    $crumbs[] = ['label' => 'Penerimaan Barang', 'url' => route('goods-receipts.index')];
+    $crumbs[] = ['label' => $receipt->receipt_no];
+@endphp
+<div class="min-h-full bg-[#EEF2FB]" x-data="{ voidOpen: {{ $errors->has('void_reason') ? 'true' : 'false' }} }">
     <header class="border-b border-slate-200 bg-white px-8 py-5">
 
-        <x-ui.breadcrumb :items="[
-            ['label' => 'Dashboard', 'url' => route('dashboard')],
-            ['label' => 'Pembelian', 'url' => route('purchase-orders.index')],
-            ['label' => 'Penerimaan Barang', 'url' => route('goods-receipts.index')],
-            ['label' => $receipt->receipt_no],
-        ]" />
+        <x-ui.breadcrumb :items="$crumbs" />
 
         <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
             <h1 class="text-3xl font-extrabold text-[#0A1E45]">
@@ -30,7 +36,7 @@
                     Export PDF
                 </a>
 
-                @if ($receipt->purchase_order_id)
+                @if ($receipt->purchase_order_id && $canPo)
                     <a href="{{ route('purchase-orders.show', $receipt->purchase_order_id) }}"
                     class="rounded-md border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-[#0A1E45] hover:bg-slate-50">
                         Lihat PO {{ $receipt->po_number }}
@@ -63,8 +69,11 @@
             <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
                 <p class="font-semibold">Penerimaan ini DIBATALKAN</p>
                 <p class="mt-1">
-                    Pada {{ \Carbon\Carbon::parse($receipt->voided_at)->format('d/m/Y H:i') }}.
-                    Alasan: {{ $receipt->void_reason }}
+                    Pada {{ \Carbon\Carbon::parse($receipt->voided_at)->format('d/m/Y H:i') }}
+                    @if (!empty($receipt->voided_by_name))
+                        oleh {{ $receipt->voided_by_name }}
+                    @endif
+                    . Alasan: {{ $receipt->void_reason }}
                 </p>
             </div>
         @endif
@@ -117,7 +126,7 @@
                                 <p class="mt-0.5 text-slate-500">{{ $i->variant_name }}</p>
                             </td>
                             <td class="px-3 py-3.5 text-[#7C93BD]">{{ $i->sku }}</td>
-                            <td class="px-5 py-3.5 font-semibold text-emerald-600">
+                            <td class="px-5 py-3.5 font-semibold {{ $receipt->status === 'voided' ? 'text-slate-400 line-through' : 'text-emerald-600' }}">
                                 +{{ number_format($i->qty_received, 0, ',', '.') }} {{ $i->unit }}
                             </td>
                             <td class="px-3 py-3.5 text-slate-700">
@@ -145,7 +154,7 @@
     {{-- MODAL BATALKAN PENERIMAAN --}}
     <div x-show="voidOpen" x-cloak
          @keydown.escape.window="voidOpen = false"
-         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+         class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/40 p-4">
         <form method="POST" action="{{ route('stock.receipts.void', $receipt->id) }}"
               @click.outside="voidOpen = false"
               class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">

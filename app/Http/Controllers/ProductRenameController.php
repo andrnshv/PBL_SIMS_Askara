@@ -29,19 +29,21 @@ class ProductRenameController extends Controller
             'reason.max'    => 'Alasan maksimal 255 karakter.',
         ]);
 
-        $oldName = $product->name;
+        $oldName = null;
 
-        if ($validated['name'] === $oldName) {
-            return back()->with('error', 'Nama baru sama dengan nama saat ini.');
-        }
+        $error = DB::transaction(function () use ($id, $validated, $request, &$oldName) {
+            $locked = Product::query()->lockForUpdate()->findOrFail($id);
+            $oldName = $locked->name;
 
-        // Update nama + catat log harus berhasil bersamaan (atau batal bersamaan)
-        DB::transaction(function () use ($product, $validated, $oldName, $request) {
-            $product->update(['name' => $validated['name']]);
+            if ($validated['name'] === $oldName) {
+                return 'Nama baru sama dengan nama saat ini.';
+            }
+
+            $locked->update(['name' => $validated['name']]);
 
             ProductRenameLog::create([
                 'entity_type' => 'product',
-                'product_id'  => $product->id,
+                'product_id'  => $locked->id,
                 'variant_id'  => null,
                 'old_name'    => $oldName,
                 'new_name'    => $validated['name'],
@@ -49,7 +51,13 @@ class ProductRenameController extends Controller
                 'changed_by'  => $request->user()->id,
                 'changed_at'  => now(),
             ]);
+
+            return null;
         });
+
+        if ($error !== null) {
+            return back()->with('error', $error);
+        }
 
         return redirect()->route('products.show', $product->id)
             ->with('success', 'Nama produk diubah dari "' . $oldName . '" menjadi "' . $validated['name'] . '".');
@@ -70,36 +78,57 @@ class ProductRenameController extends Controller
 
         $validated = $request->validate([
             'name'   => ['required', 'string', 'max:255',
-                         // nama varian tidak boleh kembar dalam produk yang sama
+                         // nama varian tidak boleh kembar dalam produk yang sama (kecuali varian yang sudah digabung)
                          Rule::unique('product_variants', 'name')
-                             ->where('product_id', $id)
+                             ->where(fn ($q) => $q->where('product_id', $id)
+                                 ->where('status', '!=', 'merged')
+                                 ->whereNull('merged_into_variant_id'))
                              ->ignore($variant->id)],
             'reason' => ['nullable', 'string', 'max:255'],
         ], [
             'name.required' => 'Nama baru wajib diisi.',
             'name.unique'   => 'Nama varian sudah dipakai di produk ini.',
+            'name.max'      => 'Nama varian maksimal 255 karakter.',
+            'reason.max'    => 'Alasan maksimal 255 karakter.',
         ]);
 
-        $oldName = $variant->name;
+        $oldName = null;
 
-        if ($validated['name'] === $oldName) {
-            return back()->with('error', 'Nama baru sama dengan nama saat ini.');
-        }
+        $error = DB::transaction(function () use ($id, $variantId, $validated, $request, &$oldName) {
+            $locked = ProductVariant::where('id', $variantId)
+                ->where('product_id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        DB::transaction(function () use ($variant, $validated, $oldName, $request, $id) {
-            $variant->update(['name' => $validated['name']]);
+            if ($locked->isMerged()) {
+                return 'Varian yang sudah digabung tidak dapat diubah namanya.';
+            }
+
+            $oldName = $locked->name;
+
+            if ($validated['name'] === $oldName) {
+                return 'Nama baru sama dengan nama saat ini.';
+            }
+
+            $locked->update(['name' => $validated['name']]);
 
             ProductRenameLog::create([
                 'entity_type' => 'variant',
-                'product_id'  => $id,          // diisi juga supaya mudah ditampilkan di halaman produk
-                'variant_id'  => $variant->id,
+                'product_id'  => $id,
+                'variant_id'  => $locked->id,
                 'old_name'    => $oldName,
                 'new_name'    => $validated['name'],
                 'reason'      => $validated['reason'] ?? null,
                 'changed_by'  => $request->user()->id,
                 'changed_at'  => now(),
             ]);
+
+            return null;
         });
+
+        if ($error !== null) {
+            return back()->with('error', $error);
+        }
 
         return redirect()->route('products.show', $id)
             ->with('success', 'Nama varian diubah dari "' . $oldName . '" menjadi "' . $validated['name'] . '".');

@@ -150,6 +150,14 @@
                         </span>
                     </div>
                 </div>
+            </div>
+
+            <div class="mt-4">
+                <label for="notes" class="{{ $label }}">Catatan</label>
+                <textarea id="notes" name="notes" rows="2" maxlength="1000"
+                          placeholder="Catatan tambahan untuk supplier atau tim gudang (opsional)"
+                          class="w-full rounded-md border bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/20 {{ $errors->has('notes') ? 'border-red-400' : 'border-slate-200' }}">{{ old('notes', $po->notes ?? '') }}</textarea>
+            </div>
         </section>
 
         <section class="rounded-xl border border-slate-200 bg-white p-6">

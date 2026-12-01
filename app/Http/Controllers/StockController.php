@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SqlHelper;
+use App\Support\StockAlertService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
-use Carbon\Carbon;
-use Barryvdh\DomPDF\Facade\Pdf;
-use App\Support\StockAlertService;
+use Illuminate\Validation\ValidationException;
 
 class StockController extends Controller
 {
@@ -87,11 +88,13 @@ class StockController extends Controller
         // Pencarian nama produk, nama varian, atau SKU.
         if ($request->filled('q')) {
             $keyword = trim($request->input('q'));
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($keyword);
 
-            $query->where(function ($q) use ($keyword) {
-                $q->where('p.name', 'ilike', "%{$keyword}%")
-                    ->orWhere('v.name', 'ilike', "%{$keyword}%")
-                    ->orWhere('v.sku', 'ilike', "%{$keyword}%");
+            $query->where(function ($q) use ($like, $pattern) {
+                $q->where('p.name', $like, $pattern)
+                    ->orWhere('v.name', $like, $pattern)
+                    ->orWhere('v.sku', $like, $pattern);
             });
         }
 
@@ -176,9 +179,9 @@ class StockController extends Controller
         $end = $validated['end'] ?? null;
         $perPage = (int) ($validated['per_page'] ?? 10);
 
-        // Link ke detail penjualan hanya untuk role yang boleh membukanya
-        // (staff_penjualan dan admin); role lain akan mendapat 403.
+        // Link ke detail penjualan / penerimaan hanya untuk role yang boleh membukanya.
         $canViewSales = $request->user()->hasRole('staff_penjualan');
+        $canViewReceipts = $request->user()->hasRole('staff_gudang', 'staff_pembelian');
 
         $query = DB::table('stock_movements as sm')
             ->join('product_variants as v', 'v.id', '=', 'sm.variant_id')
@@ -192,9 +195,14 @@ class StockController extends Controller
                 $join->on('so.id', '=', 'sm.reference_id')
                     ->where('sm.reference_type', '=', 'stock_opname');
             })
+            ->leftJoin('sales as s', function ($join) {
+                $join->on('s.id', '=', 'sm.reference_id')
+                    ->where('sm.reference_type', '=', 'sale');
+            })
             ->select([
                 'sr.receipt_no',
                 'so.opname_no',
+                's.invoice_no',
                 'sm.id',
                 'sm.movement_type',
                 'sm.qty_change',
@@ -222,27 +230,34 @@ class StockController extends Controller
             $query->whereDate('sm.created_at', '<=', $end);
         }
 
+        $like = SqlHelper::likeOperator();
+        $refIdText = SqlHelper::castText('sm.reference_id');
+
         if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('p.name', 'ilike', "%{$q}%")
-                    ->orWhere('v.name', 'ilike', "%{$q}%")
-                    ->orWhere('v.sku', 'ilike', "%{$q}%")
-                    ->orWhere('sm.reference_type', 'ilike', "%{$q}%")
-                    ->orWhereRaw(
-                        'CAST(sm.reference_id AS TEXT) ILIKE ?',
-                        ["%{$q}%"]
-                    );
+            $pattern = SqlHelper::likePattern($q);
+
+            $query->where(function ($sub) use ($like, $pattern, $refIdText) {
+                $sub->where('p.name', $like, $pattern)
+                    ->orWhere('v.name', $like, $pattern)
+                    ->orWhere('v.sku', $like, $pattern)
+                    ->orWhere('sr.receipt_no', $like, $pattern)
+                    ->orWhere('so.opname_no', $like, $pattern)
+                    ->orWhere('s.invoice_no', $like, $pattern)
+                    ->orWhere('sm.reference_type', $like, $pattern)
+                    ->orWhereRaw("{$refIdText} {$like} ?", [$pattern]);
             });
         }
 
-        // Klasifikasi memakai jenis pergerakan yang benar-benar tersimpan.
-        $query->when($type !== '', function ($sub) use ($type) {
+        // Klasifikasi disjoint: penyesuaian dipisahkan dari masuk/keluar reguler.
+        $query->when($type !== '', function ($sub) use ($type, $like) {
             if ($type === 'masuk') {
-                $sub->where('sm.qty_change', '>', 0);
+                $sub->where('sm.qty_change', '>', 0)
+                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
             } elseif ($type === 'keluar') {
-                $sub->where('sm.qty_change', '<', 0);
+                $sub->where('sm.qty_change', '<', 0)
+                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
             } else {
-                $sub->where('sm.movement_type', 'ilike', '%adjustment%');
+                $sub->where('sm.movement_type', $like, '%adjustment%');
             }
         });
 
@@ -251,7 +266,7 @@ class StockController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
-        $movements = $rows->getCollection()->map(function ($m) use ($canViewSales) {
+        $movements = $rows->getCollection()->map(function ($m) use ($canViewSales, $canViewReceipts) {
             $isAdjustment = str_contains(
                 strtolower($m->movement_type),
                 'adjustment'
@@ -279,15 +294,16 @@ class StockController extends Controller
                 'sku' => $m->sku,
                 'unit' => $m->unit,
                 'ref' => match (true) {
+                    $m->movement_type === 'receipt_void' && (bool) $m->receipt_no => 'Batal ' . $m->receipt_no,
                     (bool) $m->receipt_no => $m->receipt_no,
                     (bool) $m->opname_no => $m->opname_no,
-                    $m->movement_type === 'sale_cancel' => 'Batal penjualan #' . $m->reference_id,
-                    $m->movement_type === 'sale' => 'Penjualan #' . $m->reference_id,
+                    $m->movement_type === 'sale_cancel' => 'Batal ' . ($m->invoice_no ?: 'penjualan #' . $m->reference_id),
+                    $m->movement_type === 'sale' => $m->invoice_no ?: 'Penjualan #' . $m->reference_id,
                     (bool) $m->reference_type => $m->reference_type . ' #' . $m->reference_id,
                     default => '-',
                 },
                 'ref_url' => match (true) {
-                    (bool) $m->receipt_no => route('stock.receipts.show', $m->reference_id),
+                    (bool) $m->receipt_no && $canViewReceipts => route('stock.receipts.show', $m->reference_id),
                     (bool) $m->opname_no => route('stock.opname.show', $m->reference_id),
                     $isSaleMovement && $canViewSales => route('sales.detail', $m->reference_id),
                     default => null,
@@ -297,11 +313,12 @@ class StockController extends Controller
             ];
         });
 
+        $labelExpr = SqlHelper::concat('p.name', "' - '", 'v.name');
         $variantInfo = $variantId
             ? DB::table('product_variants as v')
                 ->join('products as p', 'p.id', '=', 'v.product_id')
                 ->where('v.id', $variantId)
-                ->selectRaw("p.name || ' - ' || v.name as label")
+                ->selectRaw("{$labelExpr} as label")
                 ->value('label')
             : null;
 
@@ -348,9 +365,14 @@ class StockController extends Controller
                 $join->on('so.id', '=', 'sm.reference_id')
                     ->where('sm.reference_type', '=', 'stock_opname');
             })
+            ->leftJoin('sales as s', function ($join) {
+                $join->on('s.id', '=', 'sm.reference_id')
+                    ->where('sm.reference_type', '=', 'sale');
+            })
             ->select([
                 'sr.receipt_no',
                 'so.opname_no',
+                's.invoice_no',
                 'sm.id',
                 'sm.movement_type',
                 'sm.qty_change',
@@ -380,44 +402,53 @@ class StockController extends Controller
             $query->whereDate('sm.created_at', '<=', $end);
         }
 
+        $like = SqlHelper::likeOperator();
+        $refIdText = SqlHelper::castText('sm.reference_id');
+
         // Filter pencarian.
         if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('p.name', 'ilike', "%{$q}%")
-                    ->orWhere('v.name', 'ilike', "%{$q}%")
-                    ->orWhere('v.sku', 'ilike', "%{$q}%")
-                    ->orWhere('sm.reference_type', 'ilike', "%{$q}%")
-                    ->orWhereRaw(
-                        'CAST(sm.reference_id AS TEXT) ILIKE ?',
-                        ["%{$q}%"]
-                    );
+            $pattern = SqlHelper::likePattern($q);
+
+            $query->where(function ($sub) use ($like, $pattern, $refIdText) {
+                $sub->where('p.name', $like, $pattern)
+                    ->orWhere('v.name', $like, $pattern)
+                    ->orWhere('v.sku', $like, $pattern)
+                    ->orWhere('sr.receipt_no', $like, $pattern)
+                    ->orWhere('so.opname_no', $like, $pattern)
+                    ->orWhere('s.invoice_no', $like, $pattern)
+                    ->orWhere('sm.reference_type', $like, $pattern)
+                    ->orWhereRaw("{$refIdText} {$like} ?", [$pattern]);
             });
         }
 
-        // Filter jenis pergerakan.
-        $query->when($type !== '', function ($sub) use ($type) {
+        // Filter jenis pergerakan (disjoint).
+        $query->when($type !== '', function ($sub) use ($type, $like) {
             if ($type === 'masuk') {
-                $sub->where('sm.qty_change', '>', 0);
+                $sub->where('sm.qty_change', '>', 0)
+                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
             } elseif ($type === 'keluar') {
-                $sub->where('sm.qty_change', '<', 0);
+                $sub->where('sm.qty_change', '<', 0)
+                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
             } else {
-                $sub->where('sm.movement_type', 'ilike', '%adjustment%');
+                $sub->where('sm.movement_type', $like, '%adjustment%');
             }
         });
 
-        // Ringkasan dihitung dari seluruh data sesuai filter.
+        // Ringkasan dihitung secara disjoint dari seluruh data sesuai filter.
         $totalRows = (clone $query)->count('sm.id');
 
         $incomingCount = (clone $query)
             ->where('sm.qty_change', '>', 0)
+            ->where('sm.movement_type', 'not ' . $like, '%adjustment%')
             ->count('sm.id');
 
         $outgoingCount = (clone $query)
             ->where('sm.qty_change', '<', 0)
+            ->where('sm.movement_type', 'not ' . $like, '%adjustment%')
             ->count('sm.id');
 
         $adjustmentCount = (clone $query)
-            ->where('sm.movement_type', 'ilike', '%adjustment%')
+            ->where('sm.movement_type', $like, '%adjustment%')
             ->count('sm.id');
 
         // Detail PDF dibatasi maksimal 50 movement terbaru.
@@ -447,12 +478,13 @@ class StockController extends Controller
                     'sku' => $m->sku,
                     'unit' => $m->unit,
                     'ref' => match (true) {
+                        $m->movement_type === 'receipt_void' && (bool) $m->receipt_no => 'Batal ' . $m->receipt_no,
                         (bool) $m->receipt_no => $m->receipt_no,
                         (bool) $m->opname_no => $m->opname_no,
                         $m->movement_type === 'sale_cancel' =>
-                            'Batal penjualan #' . $m->reference_id,
+                            'Batal ' . ($m->invoice_no ?: 'penjualan #' . $m->reference_id),
                         $m->movement_type === 'sale' =>
-                            'Penjualan #' . $m->reference_id,
+                            $m->invoice_no ?: 'Penjualan #' . $m->reference_id,
                         (bool) $m->reference_type =>
                             $m->reference_type . ' #' . $m->reference_id,
                         default => '-',
@@ -462,11 +494,12 @@ class StockController extends Controller
             });
 
         // Informasi varian jika filter varian digunakan.
+        $labelExpr = SqlHelper::concat('p.name', "' - '", 'v.name');
         $variantInfo = $variantId
             ? DB::table('product_variants as v')
                 ->join('products as p', 'p.id', '=', 'v.product_id')
                 ->where('v.id', $variantId)
-                ->selectRaw("p.name || ' - ' || v.name as label")
+                ->selectRaw("{$labelExpr} as label")
                 ->value('label')
             : null;
 
@@ -516,6 +549,10 @@ class StockController extends Controller
 
         $canManageOpname = $user->hasRole('staff_gudang');
 
+        if (! $canManageOpname && $status === 'draft') {
+            $status = '';
+        }
+
         $base = DB::table('stock_opnames as o')
             ->join('users as u', 'u.id', '=', 'o.performed_by');
 
@@ -536,9 +573,12 @@ class StockController extends Controller
         }
 
         if ($q !== '') {
-            $base->where(function ($sub) use ($q) {
-                $sub->where('o.opname_no', 'ilike', "%{$q}%")
-                    ->orWhere('o.notes', 'ilike', "%{$q}%");
+            $like = SqlHelper::likeOperator();
+            $pattern = SqlHelper::likePattern($q);
+
+            $base->where(function ($sub) use ($like, $pattern) {
+                $sub->where('o.opname_no', $like, $pattern)
+                    ->orWhere('o.notes', $like, $pattern);
             });
         }
 
@@ -754,21 +794,32 @@ class StockController extends Controller
 
     public function opnameDestroy(int $id)
     {
-        $opname = DB::table('stock_opnames')->where('id', $id)->first();
-        abort_if(! $opname, 404);
+        $result = DB::transaction(function () use ($id) {
+            $opname = DB::table('stock_opnames')->where('id', $id)->lockForUpdate()->first();
+            abort_if(! $opname, 404);
 
-        if ($opname->status !== 'draft') {
+            if ($opname->status !== 'draft') {
+                return ['error' => 'Hanya draft opname yang boleh dihapus.'];
+            }
+
+            // stock_opname_items ikut terhapus lewat cascadeOnDelete.
+            DB::table('stock_opnames')
+                ->where('id', $id)
+                ->where('status', 'draft')
+                ->delete();
+
+            return ['opname_no' => $opname->opname_no];
+        });
+
+        if (isset($result['error'])) {
             return redirect()
                 ->route('stock.opname')
-                ->with('error', 'Hanya draft opname yang boleh dihapus.');
+                ->with('error', $result['error']);
         }
-
-        // stock_opname_items ikut terhapus lewat cascadeOnDelete.
-        DB::table('stock_opnames')->where('id', $id)->delete();
 
         return redirect()
             ->route('stock.opname')
-            ->with('success', "Draft {$opname->opname_no} dihapus.");
+            ->with('success', "Draft {$result['opname_no']} dihapus.");
     }
 
        /**
@@ -789,7 +840,7 @@ class StockController extends Controller
                 'distinct',
                 'exists:product_variants,id',
             ],
-            'items.*.counted' => ['nullable', 'integer', 'min:0'],
+            'items.*.counted' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
         ], [
             'items.required' => 'Pilih minimal satu varian.',
@@ -926,6 +977,7 @@ class StockController extends Controller
                 if ($finish) {
                     DB::table('stock_opnames')->where('id', $opnameId)->update([
                         'status' => 'completed',
+                        'performed_by' => $userId,
                         'completed_at' => $now,
                     ]);
                 }
@@ -1027,10 +1079,11 @@ class StockController extends Controller
 
         $last = DB::table($table)
             ->where($column, 'like', $stamp . '%')
-            ->orderByDesc($column)
+            ->orderByDesc('id')
             ->value($column);
 
-        $next = $last ? ((int) substr($last, -3)) + 1 : 1;
+        $suffix = $last ? substr($last, strlen($stamp)) : '0';
+        $next = is_numeric($suffix) ? ((int) $suffix) + 1 : 1;
 
         return $stamp . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }

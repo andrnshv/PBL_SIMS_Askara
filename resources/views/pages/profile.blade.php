@@ -69,7 +69,7 @@
                         </p>
                         <div class="mt-3 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
                             <span class="size-1.5 rounded-full bg-blue-500"></span>
-                            Akun Pengguna
+                            {{ $user->roleLabel() }}
                         </div>
                     </div>
                 </div>

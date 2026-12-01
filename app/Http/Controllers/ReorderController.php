@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SqlHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -27,8 +28,7 @@ class ReorderController extends Controller
             $status = null;
         }
 
-        // PostgreSQL membedakan huruf besar/kecil pada LIKE.
-        $like = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $like = SqlHelper::likeOperator();
 
         $query = $this->activeVariants()->select([
             'v.id',
@@ -42,10 +42,12 @@ class ReorderController extends Controller
         ]);
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search, $like) {
-                $q->where('p.name', $like, "%{$search}%")
-                    ->orWhere('v.name', $like, "%{$search}%")
-                    ->orWhere('v.sku', $like, "%{$search}%");
+            $pattern = SqlHelper::likePattern($search);
+
+            $query->where(function ($q) use ($pattern, $like) {
+                $q->where('p.name', $like, $pattern)
+                    ->orWhere('v.name', $like, $pattern)
+                    ->orWhere('v.sku', $like, $pattern);
             });
         }
 
@@ -149,13 +151,15 @@ class ReorderController extends Controller
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
-            $variants = DB::table('product_variants')
-                ->whereIn('id', $ids)
-                ->where('status', 'active')
-                ->whereNull('merged_into_variant_id')
-                ->orderBy('id')
+            $variants = DB::table('product_variants as v')
+                ->join('products as p', 'p.id', '=', 'v.product_id')
+                ->whereIn('v.id', $ids)
+                ->where('v.status', 'active')
+                ->where('p.status', 'active')
+                ->whereNull('v.merged_into_variant_id')
+                ->orderBy('v.id')
                 ->lockForUpdate()
-                ->get()
+                ->get(['v.*'])
                 ->keyBy('id');
 
             if ($variants->count() !== count($ids)) {

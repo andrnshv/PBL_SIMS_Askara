@@ -56,8 +56,9 @@ class ProductVariant extends Model
     public function hasTransactionHistory(): bool
     {
         return $this->isMerged()
-            || (int) $this->current_stock > 0
+            || (int) $this->current_stock !== 0
             || DB::table('stock_movements')->where('variant_id', $this->id)->exists()
+            || DB::table('stock_receipt_items')->where('variant_id', $this->id)->exists()
             || DB::table('sale_items')->where('variant_id', $this->id)->exists()
             || DB::table('purchase_order_items')->where('variant_id', $this->id)->exists()
             || DB::table('stock_opname_items')->where('variant_id', $this->id)->exists()

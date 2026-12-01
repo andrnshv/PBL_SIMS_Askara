@@ -9,13 +9,14 @@
         x-data="{
             variants: @js($variants),
             target: @js((string) old('target_variant_id', '')),
-            rows: @js(count((array) old('source_ids', [])) ? array_map('strval', (array) old('source_ids')) : ['']),
+            nextUid: 1000,
+            rows: @js(collect(count((array) old('source_ids', [])) ? array_map('strval', (array) old('source_ids')) : [''])->values()->map(fn ($id, $idx) => ['uid' => $idx + 1, 'id' => $id])->all()),
             agree: false,
 
             init() {
                 // Jika tujuan diganti ke varian yang sedang dipilih sebagai sumber, kosongkan baris itu.
                 this.$watch('target', (t) => {
-                    this.rows = this.rows.map(r => (r === t ? '' : r));
+                    this.rows.forEach(r => { if (r.id === t) r.id = ''; });
                 });
             },
 
@@ -24,16 +25,21 @@
             },
             fmt(n) { return Number(n).toLocaleString('id-ID'); },
 
-            get chosen() { return this.rows.filter(r => r !== ''); },
+            get chosen() { return this.rows.map(r => r.id).filter(id => id !== ''); },
             get targetVariant() { return this.variants.find(v => v.id === this.target) || null; },
             get selectedSources() { return this.variants.filter(v => this.chosen.includes(v.id)); },
             get transfer() { return this.selectedSources.reduce((s, v) => s + v.stock, 0); },
+            get unitMismatch() {
+                if (!this.targetVariant) return [];
+                const tUnit = this.targetVariant.unit.trim().toLowerCase();
+                return this.selectedSources.filter(v => v.unit.trim().toLowerCase() !== tUnit);
+            },
 
             // Pilihan untuk dropdown sumber ke-i: bukan tujuan, dan belum dipilih di baris lain.
             sourceOptions(i) {
                 return this.variants.filter(v =>
                     v.id !== this.target &&
-                    !this.rows.some((r, j) => j !== i && r === v.id)
+                    !this.rows.some((r, j) => j !== i && r.id === v.id)
                 );
             },
             // Pilihan untuk dropdown tujuan: harus Aktif dan belum dipilih sebagai sumber.
@@ -44,13 +50,13 @@
             get canAddRow() {
                 const last = this.rows[this.rows.length - 1];
                 const free = this.variants.filter(v => v.id !== this.target && !this.chosen.includes(v.id));
-                return last !== '' && free.length > 0;
+                return last && last.id !== '' && free.length > 0;
             },
-            addRow() { if (this.canAddRow) this.rows.push(''); },
-            removeRow(i) { this.rows.splice(i, 1); if (this.rows.length === 0) this.rows = ['']; },
+            addRow() { if (this.canAddRow) this.rows.push({ uid: this.nextUid++, id: '' }); },
+            removeRow(i) { this.rows.splice(i, 1); if (this.rows.length === 0) this.rows.push({ uid: this.nextUid++, id: '' }); },
 
             get canSubmit() {
-                return this.targetVariant !== null && this.chosen.length > 0 && this.agree;
+                return this.targetVariant !== null && this.chosen.length > 0 && this.unitMismatch.length === 0 && this.agree;
             }
         }"
     >
@@ -107,15 +113,15 @@
                     </label>
 
                     <div class="space-y-2">
-                        <template x-for="(row, i) in rows" :key="i">
+                        <template x-for="(row, i) in rows" :key="row.uid">
                             <div class="flex items-center gap-2">
                                 <select
-                                    x-model="rows[i]"
+                                    x-model="row.id"
                                     class="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-700 outline-none focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/15"
                                 >
                                     <option value="">Pilih varian...</option>
                                     <template x-for="v in sourceOptions(i)" :key="v.id">
-                                        <option :value="v.id" :selected="rows[i] === v.id" x-text="label(v)"></option>
+                                        <option :value="v.id" :selected="row.id === v.id" x-text="label(v)"></option>
                                     </template>
                                 </select>
 
@@ -197,6 +203,9 @@
                     Stok varian tujuan menjadi
                     <span class="font-semibold" x-text="targetVariant ? fmt(targetVariant.stock + transfer) : ''"></span>
                     <span x-text="targetVariant ? targetVariant.unit : ''"></span>.
+                </p>
+                <p class="mt-2 rounded-md bg-red-50 px-3 py-2 text-xs font-medium text-red-700" x-show="unitMismatch.length > 0" x-cloak>
+                    Satuan varian sumber berbeda dengan varian tujuan (<span x-text="targetVariant ? targetVariant.unit : ''"></span>). Hanya varian dengan satuan sama yang dapat digabung.
                 </p>
             </div>
 

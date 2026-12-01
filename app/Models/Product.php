@@ -31,12 +31,20 @@ class Product extends Model
         }
 
         return DB::table('stock_movements')->whereIn('variant_id', $variantIds)->exists()
+            || DB::table('stock_receipt_items')->whereIn('variant_id', $variantIds)->exists()
             || DB::table('sale_items')->whereIn('variant_id', $variantIds)->exists()
             || DB::table('purchase_order_items')->whereIn('variant_id', $variantIds)->exists()
             || DB::table('stock_opname_items')->whereIn('variant_id', $variantIds)->exists()
             || DB::table('product_merge_logs')->whereIn('target_variant_id', $variantIds)->exists()
+            || DB::table('product_variants')
+                ->whereIn('id', $variantIds)
+                ->where(function ($q) {
+                    $q->where('status', 'merged')
+                        ->orWhereNotNull('merged_into_variant_id');
+                })
+                ->exists()
             || DB::table('product_variants')->whereIn('merged_into_variant_id', $variantIds)->exists()
             || DB::table('accurate_items')->whereIn('mapped_variant_id', $variantIds)->exists()
-            || $this->variants()->where('current_stock', '>', 0)->exists();
+            || $this->variants()->where('current_stock', '!=', 0)->exists();
     }
 }
