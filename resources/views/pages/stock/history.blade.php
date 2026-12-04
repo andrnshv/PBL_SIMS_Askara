@@ -203,6 +203,25 @@
                 </p>
 
                 {{ $rows->links() }}
+
+                    <form method="GET" action="{{ route('stock.history') }}">
+                        <input type="hidden" name="q" value="{{ request('q') }}">
+                        <input type="hidden" name="type" value="{{ $type }}">
+                        <input type="hidden" name="start" value="{{ $start }}">
+                        <input type="hidden" name="end" value="{{ $end }}">
+                        @if ($variantId)
+                            <input type="hidden" name="variant" value="{{ $variantId }}">
+                        @endif
+
+                        <select name="per_page" onchange="this.form.submit()"
+                                class="h-9 cursor-pointer rounded-md border border-slate-200 bg-white px-3 text-[11px] text-slate-600">
+                            @foreach ([10, 25, 50] as $n)
+                                <option value="{{ $n }}" @selected((int) $perPage === $n)>
+                                    {{ $n }} per halaman
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
             </div>
         </section>
     </main>

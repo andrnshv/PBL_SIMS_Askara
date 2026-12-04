@@ -68,6 +68,14 @@
 
     <main class="flex-1 space-y-4 overflow-y-auto bg-[#EEF2FB] px-8 py-6">
 
+        <template x-if="missingCount > 0">
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                <span class="font-semibold" x-text="missingCount"></span>
+                varian pada draft ini sudah nonaktif sehingga tidak ditampilkan
+                dan tidak akan ikut tersimpan. Periksa kembali daftar varian sebelum menyimpan.
+            </div>
+        </template>
+
         @if ($errors->any())
             <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
                 <p class="font-semibold">Periksa kembali isian berikut.</p>
@@ -240,8 +248,12 @@
 
 <script>
     function poForm(variants, initial) {
+        const missingCount = (initial || []).filter(i =>
+            !variants.find(x => Number(x.id) === Number(i.id))
+        ).length;
         return {
             variants: variants,
+            missingCount: missingCount,
             pick: '',
             rows: (initial || []).map(i => {
                 const v = variants.find(x => Number(x.id) === Number(i.id));
