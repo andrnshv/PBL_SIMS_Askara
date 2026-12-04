@@ -194,7 +194,7 @@
                             ></h3>
 
                             <p
-                                class="mt-1 text-sm text-gray-500 dark:text-gray-400"
+                                class="mt-1 min-h-[2.5rem] text-sm text-gray-500 dark:text-gray-400"
                                 x-text="product.variant"
                             ></p>
 
@@ -219,23 +219,25 @@
                             </div>
 
                             {{-- Tambah ke keranjang --}}
-                            <button
-                                type="button"
-                                @click="add(product)"
-                                :disabled="product.stock <= 0 || !!inCart(product.id)"
-                                class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:bg-gray-800"
-                                :class="product.stock > 0 && !inCart(product.id)
-                                    ? 'bg-[#0A1E45] text-white hover:bg-blue-900'
-                                    : ''"
-                            >
-                                <span
-                                    x-text="product.stock <= 0
-                                        ? 'Stok habis'
-                                        : (inCart(product.id)
-                                            ? 'Sudah di keranjang'
-                                            : '+ Tambah ke keranjang')"
-                                ></span>
-                            </button>
+                            <div class="mt-auto pt-4">
+                                <button
+                                    type="button"
+                                    @click="add(product)"
+                                    :disabled="product.stock <= 0 || !!inCart(product.id)"
+                                    class="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:disabled:bg-gray-800"
+                                    :class="product.stock > 0 && !inCart(product.id)
+                                        ? 'bg-[#0A1E45] text-white hover:bg-blue-900'
+                                        : ''"
+                                >
+                                    <span
+                                        x-text="product.stock <= 0
+                                            ? 'Stok habis'
+                                            : (inCart(product.id)
+                                                ? 'Sudah di keranjang'
+                                                : '+ Tambah ke keranjang')"
+                                    ></span>
+                                </button>
+                            </div>
                         </div>
                     </article>
                 </template>
