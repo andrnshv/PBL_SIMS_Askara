@@ -1,21 +1,22 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AccurateMigrationController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
-use App\Http\Controllers\SalesController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductRenameController;
 use App\Http\Controllers\ProductVariantController;
+use App\Http\Controllers\ProductVariantMergeController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\ReorderController;
+use App\Http\Controllers\SalesController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockInController;
-use App\Http\Controllers\PurchaseOrderController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SupplierController;
-use App\Http\Controllers\ProductRenameController;
-use App\Http\Controllers\ProductVariantMergeController;
-use App\Http\Controllers\AccurateMigrationController;
+use App\Http\Controllers\UserController;
+use Illuminate\Support\Facades\Route;
 
 /*
 | Hak akses (admin selalu lolos semua middleware 'role'):
@@ -57,6 +58,26 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::post('/signup', [AuthController::class, 'register'])
         ->name('signup.store');
+
+    // Manajemen akun (FR-02): daftar, ubah, nonaktifkan, aktifkan kembali
+    Route::get('/users', [UserController::class, 'index'])
+        ->name('users.index');
+
+    Route::get('/users/{id}/edit', [UserController::class, 'edit'])
+        ->whereNumber('id')
+        ->name('users.edit');
+
+    Route::put('/users/{id}', [UserController::class, 'update'])
+        ->whereNumber('id')
+        ->name('users.update');
+
+    Route::post('/users/{id}/deactivate', [UserController::class, 'deactivate'])
+        ->whereNumber('id')
+        ->name('users.deactivate');
+
+    Route::post('/users/{id}/activate', [UserController::class, 'activate'])
+        ->whereNumber('id')
+        ->name('users.activate');
 });
 
 // ================= ADMIN: kelola produk & varian =================
@@ -100,9 +121,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         ->whereNumber(['id', 'variantId'])
         ->name('products.variants.destroy');
 
-        Route::get('/products/{id}/variants/merge', [ProductVariantMergeController::class, 'create'])
-    ->whereNumber('id')
-    ->name('products.variants.merge.create');
+    Route::get('/products/{id}/variants/merge', [ProductVariantMergeController::class, 'create'])
+        ->whereNumber('id')
+        ->name('products.variants.merge.create');
 
     Route::post('/products/{id}/variants/merge', [ProductVariantMergeController::class, 'store'])
         ->whereNumber('id')
@@ -125,7 +146,7 @@ Route::middleware(['auth', 'role'])->group(function () {
     Route::get('/stock/history', [StockController::class, 'history'])->name('stock.history');
 
     Route::get('/stock/history/export/pdf', [StockController::class, 'exportHistoryPdf'])
-    ->name('stock.history.export.pdf');
+        ->name('stock.history.export.pdf');
 
     Route::get('/reorder', [ReorderController::class, 'index'])->name('reorder.index');
 
@@ -223,7 +244,6 @@ Route::middleware(['auth', 'role:staff_gudang,staff_pembelian'])->group(function
         ->whereNumber('id')
         ->name('stock.receipts.export.pdf');
 
-    
     Route::post('/stock/receipts/{id}/void', [StockInController::class, 'void'])
         ->whereNumber('id')
         ->name('stock.receipts.void');
@@ -249,7 +269,7 @@ Route::middleware(['auth', 'role:staff_gudang'])->group(function () {
 // Daftar dan detail opname: semua role operasional dapat melihat.
 Route::middleware([
     'auth',
-    'role:staff_gudang,staff_pembelian,staff_penjualan'
+    'role:staff_gudang,staff_pembelian,staff_penjualan',
 ])->group(function () {
     Route::get('/stock/opname', [StockController::class, 'opnameIndex'])
         ->name('stock.opname');
@@ -258,11 +278,10 @@ Route::middleware([
         ->whereNumber('id')
         ->name('stock.opname.show');
 
-        Route::get('/stock/opname/{id}/export/pdf', [StockController::class, 'exportOpnamePdf'])
+    Route::get('/stock/opname/{id}/export/pdf', [StockController::class, 'exportOpnamePdf'])
         ->whereNumber('id')
         ->name('stock.opname.export.pdf');
 });
-
 
 // Pengelolaan opname: khusus Admin dan Staff Gudang.
 // Admin otomatis mendapat akses melalui RoleMiddleware.
@@ -330,7 +349,7 @@ Route::middleware(['auth', 'role:staff_pembelian'])->group(function () {
         ->name('purchase-orders.cancel');
 });
 
- // ================= MANAJEMEN SUPPLIER =================
+// ================= MANAJEMEN SUPPLIER =================
 Route::middleware(['auth', 'role:staff_pembelian'])->group(function () {
     Route::get('/suppliers', [SupplierController::class, 'index'])
         ->name('suppliers.index');

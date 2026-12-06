@@ -2,9 +2,11 @@
 
 namespace App\Helpers;
 
+use App\Models\User;
+
 class MenuHelper
 {
- // 'roles' => role yang boleh melihat menu. Tanpa 'roles' = semua user login.
+    // 'roles' => role yang boleh melihat menu. Tanpa 'roles' = semua user login.
     // Admin selalu melihat semua.
     private static function mainNavItems(): array
     {
@@ -83,6 +85,7 @@ class MenuHelper
                 'name' => 'Akun',
                 'roles' => ['admin'],
                 'subItems' => [
+                    ['name' => 'Daftar Akun', 'path' => '/users', 'pro' => false],
                     ['name' => 'Tambah Akun', 'path' => '/signup', 'pro' => false],
                 ],
             ],
@@ -91,7 +94,7 @@ class MenuHelper
 
     private static function canSee(array $item): bool
     {
-        /** @var \App\Models\User|null $user */
+        /** @var User|null $user */
         $user = request()->user();
 
         if (! $user) {
@@ -146,7 +149,6 @@ class MenuHelper
         return array_values(array_filter($groups, fn ($g) => $g['items'] !== []));
     }
 
-
     public static function isActive($path)
     {
         $path = trim($path, '/');
@@ -170,7 +172,7 @@ class MenuHelper
             'sales/history',
         ];
 
-        if (in_array($path, $prefixRoutes, true) && request()->is($path . '/*')) {
+        if (in_array($path, $prefixRoutes, true) && request()->is($path.'/*')) {
             return true;
         }
 
