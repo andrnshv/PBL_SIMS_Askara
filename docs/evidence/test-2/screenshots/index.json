@@ -1,0 +1,25 @@
+{
+  "capturedAt": "2026-12-06T13:11:32.878Z",
+  "shots": [
+    {
+      "file": "docs/evidence/test-2/screenshots/FIX-05-dashboard-berhasil-login.png",
+      "caption": "FIX-05 / TC-001 — Pesan \"Berhasil login.\" tampil di dashboard setelah login Admin",
+      "url": "http://127.0.0.1:8010/"
+    },
+    {
+      "file": "docs/evidence/test-2/screenshots/FIX-01-daftar-akun.png",
+      "caption": "FIX-01 / TC-033 — Halaman Daftar Akun (peran, status, aksi Ubah/Nonaktifkan/Aktifkan)",
+      "url": "http://127.0.0.1:8010/users"
+    },
+    {
+      "file": "docs/evidence/test-2/screenshots/FIX-02-detail-penerimaan-nomor-po.png",
+      "caption": "FIX-02 / TC-103 — Detail penerimaan menampilkan \"Nomor PO\" bagi Staff Gudang",
+      "url": "http://127.0.0.1:8010/stock/receipts/10"
+    },
+    {
+      "file": "docs/evidence/test-2/screenshots/FIX-03-route-template-404.png",
+      "caption": "FIX-03 / TC-196 — /calendar kini mengembalikan HTTP 404 untuk Staff Penjualan",
+      "url": "http://127.0.0.1:8010/calendar"
+    }
+  ]
+}
