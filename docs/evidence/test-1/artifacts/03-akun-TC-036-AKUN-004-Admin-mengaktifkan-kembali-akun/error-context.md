@@ -1,0 +1,175 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - complementary [ref=e3]:
+    - img "Logo PT Askara" [ref=e5]
+    - navigation [ref=e6]:
+      - generic [ref=e7]:
+        - heading "Menu" [level=3] [ref=e8]
+        - list [ref=e9]:
+          - listitem [ref=e10]:
+            - button "Dashboard" [expanded] [ref=e11] [cursor=pointer]:
+              - img [ref=e13]
+              - generic [ref=e15]: Dashboard
+              - img [ref=e16]
+            - list [ref=e19]:
+              - listitem [ref=e20]:
+                - link "Ecommerce" [ref=e21] [cursor=pointer]:
+                  - /url: http://127.0.0.1:8010
+                  - generic [ref=e22]: Ecommerce
+          - listitem [ref=e23]:
+            - link "Transaksi Penjualan" [ref=e24] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/sales
+              - img [ref=e26]
+              - generic [ref=e28]: Transaksi Penjualan
+          - listitem [ref=e29]:
+            - link "Riwayat Penjualan" [ref=e30] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/sales/history
+              - img [ref=e32]
+              - generic [ref=e34]: Riwayat Penjualan
+          - listitem [ref=e35]:
+            - link "Daftar Produk" [ref=e36] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/products
+              - img [ref=e38]
+              - generic [ref=e40]: Daftar Produk
+          - listitem [ref=e41]:
+            - button "Stok" [ref=e42] [cursor=pointer]:
+              - img [ref=e44]
+              - generic [ref=e46]: Stok
+              - img [ref=e47]
+          - listitem [ref=e49]:
+            - link "Migrasi Accurate" [ref=e50] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/accurate-migration
+              - img [ref=e52]
+              - generic [ref=e54]: Migrasi Accurate
+          - listitem [ref=e55]:
+            - link "Reorder Point" [ref=e56] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/reorder
+              - img [ref=e58]
+              - generic [ref=e60]: Reorder Point
+          - listitem [ref=e61]:
+            - link "Pembelian" [ref=e62] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/purchase-orders
+              - img [ref=e64]
+              - generic [ref=e66]: Pembelian
+          - listitem [ref=e67]:
+            - link "Supplier" [ref=e68] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/suppliers
+              - img [ref=e70]
+              - generic [ref=e72]: Supplier
+          - listitem [ref=e73]:
+            - link "User Profile" [ref=e74] [cursor=pointer]:
+              - /url: http://127.0.0.1:8010/profile
+              - img [ref=e76]
+              - generic [ref=e79]: User Profile
+      - generic [ref=e80]:
+        - heading "Others" [level=3] [ref=e81]
+        - list [ref=e82]:
+          - listitem [ref=e83]:
+            - button "Akun" [ref=e84] [cursor=pointer]:
+              - img [ref=e86]
+              - generic [ref=e89]: Akun
+              - img [ref=e90]
+    - paragraph [ref=e92]:
+      - text: Manage Your Inventory,
+      - text: Boost Your Sales,
+      - text: Grow Your Business.
+  - generic [ref=e93]:
+    - banner [ref=e94]:
+      - generic [ref=e95]:
+        - button "Toggle Sidebar" [ref=e97] [cursor=pointer]:
+          - img [ref=e98]
+        - generic [ref=e100]:
+          - button "Notifikasi stok" [ref=e103] [cursor=pointer]:
+            - generic [ref=e104]: "4"
+            - img [ref=e105]
+          - button "A Admin E2E" [ref=e108] [cursor=pointer]:
+            - generic [ref=e109]: A
+            - generic [ref=e110]: Admin E2E
+            - img [ref=e111]
+    - generic [ref=e113]:
+      - paragraph [ref=e114]: Selamat Datang,
+      - heading "Admin E2E 👋" [level=1] [ref=e115]
+      - paragraph [ref=e116]: Berikut ringkasan aktivitas sistem periode 30 Nov 2026 – 06 Des 2026.
+      - generic [ref=e117]:
+        - generic [ref=e118]:
+          - generic [ref=e119]: Tanggal mulai
+          - textbox [ref=e120]: 30 Nov 2026
+        - generic [ref=e121]:
+          - generic [ref=e122]: Tanggal akhir
+          - textbox [ref=e123]: 06 Dec 2026
+        - button "Terapkan" [ref=e124] [cursor=pointer]
+        - link "Reset" [ref=e125] [cursor=pointer]:
+          - /url: http://127.0.0.1:8010
+      - generic [ref=e126]:
+        - generic [ref=e127]:
+          - img [ref=e129]
+          - generic [ref=e132]:
+            - text: Produk Aktif
+            - heading "6" [level=4] [ref=e133]
+          - paragraph [ref=e134]: 4 item (varian) aktif
+        - generic [ref=e135]:
+          - img [ref=e137]
+          - generic [ref=e140]:
+            - text: Item Hasil Penggabungan
+            - heading "0" [level=4] [ref=e141]
+          - paragraph [ref=e142]: dari 0 operasi penggabungan · kumulatif
+        - generic [ref=e143]:
+          - img [ref=e145]
+          - generic [ref=e148]:
+            - text: Total Stok
+            - heading "13" [level=4] [ref=e149]
+          - paragraph [ref=e150]: jumlah unit semua varian aktif · per hari ini
+        - generic [ref=e151]:
+          - img [ref=e153]
+          - generic [ref=e156]:
+            - text: Total Penjualan
+            - heading "Rp 0" [level=4] [ref=e157]
+          - paragraph [ref=e158]: 0 transaksi selesai
+        - generic [ref=e159]:
+          - img [ref=e161]
+          - generic [ref=e163]:
+            - generic [ref=e164]:
+              - text: Stok Menipis
+              - heading "3" [level=4] [ref=e165]
+            - generic [ref=e166]: Perlu Perhatian
+          - paragraph [ref=e167]: 1 varian habis (stok 0)
+        - generic [ref=e168]:
+          - img [ref=e170]
+          - generic [ref=e173]:
+            - text: Total PO
+            - heading "1" [level=4] [ref=e174]
+      - generic [ref=e175]:
+        - generic [ref=e177]:
+          - generic [ref=e178]:
+            - generic [ref=e179]:
+              - heading "Grafik Penjualan" [level=3] [ref=e180]
+              - paragraph [ref=e181]: Tren penjualan 7 hari
+            - generic [ref=e182]: 30 Nov – 06 Des 2026
+          - generic [ref=e185]:
+            - 'application "area chart with 1 data series: penjualan" [ref=e186]':
+              - generic [ref=e189]:
+                - generic [ref=e190]: "5"
+                - generic [ref=e191]: "4"
+                - generic [ref=e192]: "3"
+                - generic [ref=e193]: "2"
+                - generic [ref=e194]: "1"
+                - generic [ref=e195]: "0"
+              - generic [ref=e205]:
+                - generic [ref=e206]: 30 Nov
+                - generic [ref=e207]: 01 Des
+                - generic [ref=e208]: 02 Des
+                - generic [ref=e209]: 03 Des
+                - generic [ref=e210]: 04 Des
+                - generic [ref=e211]: 05 Des
+                - generic [ref=e212]: 06 Des
+            - status [ref=e213]
+            - tooltip
+        - generic [ref=e215]:
+          - heading "Produk Terlaris" [level=3] [ref=e216]
+          - paragraph [ref=e217]: Berdasarkan nilai penjualan, 30 Nov – 06 Des 2026
+          - generic [ref=e218]:
+            - paragraph [ref=e219]: Belum ada penjualan pada periode ini
+            - paragraph [ref=e220]: Ubah rentang tanggal untuk melihat produk terlaris.
+```

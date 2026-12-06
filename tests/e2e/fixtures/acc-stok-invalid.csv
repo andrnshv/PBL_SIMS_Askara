@@ -1,0 +1,5 @@
+kode_barang;nama_barang;satuan;stok;harga_jual;kategori
+TC172-NEG;TC172 Stok Negatif;pcs;-5;1000;E2E
+TC172-DEC;TC172 Stok Koma;pcs;2,5;1000;E2E
+TC172-NOL;TC172 Stok Titik;pcs;0.500;1000;E2E
+TC172-OK;TC172 Stok Valid;pcs;7;1000;E2E
