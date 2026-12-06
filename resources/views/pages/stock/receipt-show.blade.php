@@ -78,7 +78,7 @@
             </div>
         @endif
 
-        <section class="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-6 text-xs md:grid-cols-5">
+        <section class="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-6 text-xs md:grid-cols-6">
             <div>
                 <p class="text-[11px] text-slate-500">Tanggal terima</p>
                 <p class="mt-1 font-semibold text-[#0A1E45]">
@@ -92,6 +92,11 @@
             <div>
                 <p class="text-[11px] text-slate-500">Supplier</p>
                 <p class="mt-1 font-semibold text-[#0A1E45]">{{ $receipt->supplier ?: '-' }}</p>
+            </div>
+            <div>
+                {{-- Nomor PO tampil untuk semua peran; tautan ke PO hanya untuk peran yang berhak (tombol di header). --}}
+                <p class="text-[11px] text-slate-500">Nomor PO</p>
+                <p class="mt-1 font-semibold text-[#0A1E45]">{{ $receipt->po_number ?: 'Tanpa PO' }}</p>
             </div>
             <div>
                 <p class="text-[11px] text-slate-500">Surat jalan</p>
