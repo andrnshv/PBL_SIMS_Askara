@@ -35,3 +35,5 @@ Thumbs.db
 # Trace & salinan lampiran laporan HTML disimpan lokal saja (ukuran besar)
 /docs/evidence/**/trace.zip
 /docs/evidence/**/report/data/
+# HTML antara laporan akhir (dibangkitkan ulang oleh docs/report/build-report.mjs)
+/docs/report/laporan.html
