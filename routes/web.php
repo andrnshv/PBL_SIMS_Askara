@@ -34,7 +34,7 @@ Route::get('/locale/{locale}', [LocaleController::class, 'switch'])
 // ================= AUTENTIKASI =================
 Route::middleware('guest')->group(function () {
     Route::get('/signin', function () {
-        return view('pages.auth.signin', ['title' => 'Sign In']);
+        return view('pages.auth.signin', ['title' => 'Masuk']);
     })->name('signin');
 
     Route::post('/signin', [AuthController::class, 'login'])
@@ -52,7 +52,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
 // Tambah akun: hanya admin
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/signup', function () {
-        return view('pages.auth.signup', ['title' => 'Sign Up']);
+        return view('pages.auth.signup', ['title' => 'Tambah Akun']);
     })->name('signup');
 
     Route::post('/signup', [AuthController::class, 'register'])
