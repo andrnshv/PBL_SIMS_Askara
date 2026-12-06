@@ -21,6 +21,20 @@ async function openAccountList(page) {
     return cand.href;
 }
 
+/**
+ * Klik aksi lalu tunggu halaman termuat ulang. Konfirmasi berupa confirm() bawaan peramban diterima
+ * otomatis oleh pageAs(); konfirmasi berupa modal hanya dicari di dalam [role="dialog"] agar tidak
+ * salah mengklik tombol aksi baris lain.
+ */
+async function clickAndConfirm(page, locator) {
+    const nav = page.waitForEvent('load', { timeout: 10_000 }).catch(() => null);
+    await locator.click();
+    const modalButton = page.locator('[role="dialog"]').getByRole('button', { name: /Ya|Nonaktifkan|Aktifkan|Konfirmasi/i }).last();
+    if (await modalButton.isVisible({ timeout: 1_000 }).catch(() => false)) await modalButton.click();
+    await nav;
+    await page.waitForLoadState('domcontentloaded');
+}
+
 function rowOf(page, email) {
     return page.locator('tr, li, [role="row"]', { hasText: email }).first();
 }
@@ -60,10 +74,7 @@ test('TC-035 [AKUN-003] Admin menonaktifkan akun sehingga tidak dapat login', as
     const { ctx, page } = await pageAs(browser, 'admin');
     await openAccountList(page);
     const row = rowOf(page, 'tc034@test.com');
-    await row.getByRole('button', { name: LABEL_NONAKTIF }).or(row.getByRole('link', { name: LABEL_NONAKTIF })).first().click();
-    const confirm = page.getByRole('button', { name: /Ya|Nonaktifkan|Konfirmasi/i }).last();
-    if (await confirm.isVisible().catch(() => false)) await confirm.click();
-    await page.waitForLoadState('domcontentloaded');
+    await clickAndConfirm(page, row.getByRole('button', { name: LABEL_NONAKTIF }).or(row.getByRole('link', { name: LABEL_NONAKTIF })).first());
     await ctx.close();
     expect(Number(one('select is_active from users where email = ?', 'tc034@test.com')?.is_active)).toBe(0);
 
@@ -78,8 +89,7 @@ test('TC-036 [AKUN-004] Admin mengaktifkan kembali akun', async ({ browser }) =>
     const { ctx, page } = await pageAs(browser, 'admin');
     await openAccountList(page);
     const row = rowOf(page, 'tc034@test.com');
-    await row.getByRole('button', { name: LABEL_AKTIF }).or(row.getByRole('link', { name: LABEL_AKTIF })).first().click();
-    await page.waitForLoadState('domcontentloaded');
+    await clickAndConfirm(page, row.getByRole('button', { name: LABEL_AKTIF }).or(row.getByRole('link', { name: LABEL_AKTIF })).first());
     await ctx.close();
     const g = await guestPage(browser);
     await uiLogin(g.page, 'tc034@test.com');
@@ -88,15 +98,14 @@ test('TC-036 [AKUN-004] Admin mengaktifkan kembali akun', async ({ browser }) =>
 });
 
 test('TC-037 [AKUN-005] Admin tidak dapat menonaktifkan akunnya sendiri', async ({ browser }) => {
+    // CR-02 (6 Des 2026): AKUN-005 dinyatakan bukan kebutuhan; TC dibatalkan pada Test 2 (Not Run).
+    test.skip(process.env.E2E_RUN !== 'test-1', 'Dibatalkan oleh CR-02: AKUN-005 bukan kebutuhan (docs/07, FIX-04).');
     const { ctx, page } = await pageAs(browser, 'admin');
     await openAccountList(page);
     const row = rowOf(page, USERS.admin);
     const btn = row.getByRole('button', { name: LABEL_NONAKTIF }).or(row.getByRole('link', { name: LABEL_NONAKTIF })).first();
     if ((await btn.count()) > 0 && (await btn.isEnabled())) {
-        await btn.click();
-        const confirm = page.getByRole('button', { name: /Ya|Nonaktifkan|Konfirmasi/i }).last();
-        if (await confirm.isVisible().catch(() => false)) await confirm.click();
-        await page.waitForLoadState('domcontentloaded');
+        await clickAndConfirm(page, btn);
     }
     expect(Number(one('select is_active from users where email = ?', USERS.admin).is_active)).toBe(1);
     await ctx.close();

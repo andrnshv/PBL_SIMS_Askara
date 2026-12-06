@@ -285,6 +285,8 @@ test('TC-166 [MRG-009] Produk dengan satu varian tidak dapat membuka halaman mer
 });
 
 test('TC-167 [MRG-010] Staff Gudang mengajukan merge dan Admin menyetujui (GAP-02)', async ({ browser }) => {
+    // CR-01 (6 Des 2026): FR-06 diubah, merge dilakukan langsung oleh Admin; TC dibatalkan pada Test 2 (Not Run).
+    test.skip(process.env.E2E_RUN !== 'test-1', 'Dibatalkan oleh CR-01: FR-06 diubah, merge oleh Admin (docs/07, FIX-04).');
     const { product } = await productWithVariants(admin, 'TC167 Produk', [{ sku: 'TC167-A', name: 'A' }, { sku: 'TC167-B', name: 'B' }]);
     const { ctx, page } = await pageAs(browser, 'gudang');
     await page.goto(`/products/${product.id}`);
