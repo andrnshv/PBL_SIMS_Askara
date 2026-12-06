@@ -11,10 +11,12 @@
         "build:watch": "vite build --watch"
     },
     "devDependencies": {
+        "@playwright/test": "^1.56.1",
         "@tailwindcss/vite": "^4.1.12",
         "axios": "^1.11.0",
         "concurrently": "^9.0.1",
         "laravel-vite-plugin": "^2.0.0",
+        "pdf-parse": "^1.1.1",
         "tailwindcss": "^4.1.12",
         "vite": "^7.0.4"
     },

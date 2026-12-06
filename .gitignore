@@ -25,3 +25,13 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Pengujian E2E (Playwright) — lingkungan & artefak lokal
+.env.e2e
+/database/e2e.sqlite
+/tests/e2e/.auth/
+/test-results/
+/playwright-report/
+# Trace & salinan lampiran laporan HTML disimpan lokal saja (ukuran besar)
+/docs/evidence/**/trace.zip
+/docs/evidence/**/report/data/

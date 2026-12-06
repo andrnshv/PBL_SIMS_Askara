@@ -1,0 +1,4 @@
+kode_barang;nama_barang;satuan;stok;harga_jual;kategori
+TC169-01;TC169 Barang Satu;pcs;10;15000;E2E
+TC169-02;TC169 Barang Dua;pcs;20;25000;E2E
+TC169-03;TC169 Barang Tiga;box;5;5000;E2E
