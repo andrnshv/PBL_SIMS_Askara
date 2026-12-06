@@ -195,6 +195,13 @@
             </div>
         @endif
 
+        {{-- Galat pembatalan untuk transaksi yang sudah batal: modal pembatalan tidak dirender, jadi tampilkan di sini. --}}
+        @if (! $isCompleted && $errors->has('cancel_reason'))
+            <div class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                {{ $errors->first('cancel_reason') }}
+            </div>
+        @endif
+
         {{-- Informasi pembatalan --}}
         @if (! $isCompleted)
             <div class="rounded-xl border border-rose-200 bg-rose-50 p-5">
