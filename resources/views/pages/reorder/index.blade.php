@@ -91,6 +91,8 @@
             </p>
             @if ($errors->has('items'))
                 <p class="mt-1 text-xs text-red-600">{{ $errors->first('items') }}</p>
+            @else
+                <p class="mt-1 text-xs text-red-600">{{ $errors->first() }}</p>
             @endif
         </div>
     @endif
@@ -396,10 +398,12 @@
 
             rowMessage(r) {
                 if (!this.isDirty(r)) return '';
+                // Pesan dari server (validasi gagal) didahulukan; pesan generik hanya untuk isian yang belum dikirim.
+                if (r.err) return r.err;
                 if (!this.validRow(r)) {
                     return 'Isi dengan bilangan bulat 0–1.000.000.';
                 }
-                return r.err || '';
+                return '';
             },
 
             get dirtyRows() {
