@@ -1,0 +1,4 @@
+﻿Waktu: 2026-12-06 19:34:17
+Komit: 2ea3426
+Perintah: php artisan test (APP_KEY sementara di proses)
+{"tool":"phpunit","result":"passed","tests":66,"passed":66,"assertions":374,"duration_ms":5909}
