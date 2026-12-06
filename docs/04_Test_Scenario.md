@@ -314,7 +314,7 @@ Kolom *Calon* berisi calon scenario yang dicakup; rinciannya ada di §3.
 | AKUN-004 | Admin mengaktifkan kembali akun nonaktif; akun dapat masuk lagi | gap | high | P0 | selected | TS-15 |
 | AKUN-005 | Admin tidak dapat menonaktifkan akunnya sendiri sehingga sistem tidak kehilangan seluruh Admin | gap, security | high | P1 | needs-clarification | TS-15 |
 
-> AKUN-005 tidak disebut eksplisit di Use Case; dirancang sebagai pengaman umum dan menunggu keputusan tim apakah menjadi kebutuhan.
+> AKUN-005 tidak disebut eksplisit di Use Case; dirancang sebagai pengaman umum dan menunggu keputusan tim apakah menjadi kebutuhan. **Keputusan setelah Test 1 (CR-02, 6 Des 2026): bukan kebutuhan.** TC-037 dibatalkan pada Test 2; isinya tidak diubah agar jejak Test 1 tetap terbaca.
 
 ### 3.4 PRD — Produk Induk
 
@@ -515,7 +515,7 @@ Kolom *Calon* berisi calon scenario yang dicakup; rinciannya ada di §3.
 | MRG-009 | Produk dengan kurang dari dua varian tidak dapat membuka halaman merge | negatif | low | P2 | selected | TS-69 |
 | MRG-010 | Staff Gudang dapat mengajukan merge dan Admin menyetujui/menolaknya | gap | medium | P1 | needs-clarification | TS-70 |
 
-> MRG-010 adalah GAP-02. Test case tetap dijalankan pada Test 1; penyelesaiannya (ubah kode atau perbarui Use Case) menunggu keputusan tim.
+> MRG-010 adalah GAP-02. Test case tetap dijalankan pada Test 1; penyelesaiannya (ubah kode atau perbarui Use Case) menunggu keputusan tim. **Keputusan setelah Test 1 (CR-01, 6 Des 2026): Use Case diperbarui, merge dilakukan langsung oleh Admin.** TC-167 dibatalkan pada Test 2; isinya tidak diubah agar jejak Test 1 tetap terbaca.
 
 ### 3.16 ACC — Migrasi Data Accurate
 

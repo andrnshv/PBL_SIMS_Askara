@@ -5,7 +5,7 @@
 | Atribut | Keterangan |
 |---|---|
 | ID Dokumen | PRJ-01 |
-| Versi | 1.1 (draf, menunggu persetujuan) — lihat Riwayat Perubahan di akhir dokumen |
+| Versi | 1.2 — lihat Riwayat Perubahan di akhir dokumen |
 | Tanggal | 6 Desember 2026 |
 | Sistem yang diuji | SIMS Askara — Sistem Informasi Manajemen Stok dan Penjualan PT Askara Mulia Sejahtera |
 | Versi kode yang diuji | Branch `main`, commit `fce5a1d` (Merge PR #61, 5 Desember 2026), diuji pada branch kerja `qa/e2e-testing` |
@@ -294,7 +294,7 @@ Diambil dari Model Kebutuhan (Use Case) `M06c_UseCase.pdf`, karena dokumen SKPL 
 | FR-03 | Mengelola produk induk dan varian | Admin | F-05, F-06 |
 | FR-04 | Mengoreksi nama produk/varian | Admin, Staff Gudang | F-07 |
 | FR-05 | Mencatat log perubahan nama (ProductRenameLog) | Otomatis | F-07 |
-| FR-06 | Penggabungan item duplikat + ProductMergeLog | Admin (mengajukan: Staff Gudang) | F-08 |
+| FR-06 | Penggabungan item duplikat + ProductMergeLog. **Diperbarui CR-01:** penggabungan dilakukan langsung oleh Admin; Staff Gudang memberi masukan di luar sistem | Admin | F-08 |
 | FR-07 | Mengatur reorder point per varian | Admin (implementasi: Staff Pembelian) | F-14 |
 | FR-08 | Mencatat stok masuk | Staff Gudang | F-12 |
 | FR-09 | Melakukan stock opname | Staff Gudang | F-13 |
@@ -316,9 +316,18 @@ Diambil dari Model Kebutuhan (Use Case) `M06c_UseCase.pdf`, karena dokumen SKPL 
 
 | ID | Kebutuhan | Kondisi Kode | Rencana Penyelesaian | Status Keputusan |
 |---|---|---|---|---|
-| GAP-01 | FR-02 ubah & nonaktifkan akun | Hanya `GET/POST /signup` (admin). Kolom `users.is_active` dan penolakan akun nonaktif di `RoleMiddleware.php:21-29` sudah ada; yang belum ada hanya halaman dan route kelola akun | Implementasi fitur (tanpa perubahan skema basis data) | Disepakati diperbaiki di kode |
-| GAP-02 | FR-06 "diajukan Staff Gudang, disetujui Admin" | Merge langsung oleh Admin, tanpa alur pengajuan | Implementasi alur pengajuan **atau** pembaruan Use Case bila alur saat ini disengaja | Menunggu keputusan tim |
+| GAP-01 | FR-02 ubah & nonaktifkan akun | Hanya `GET/POST /signup` (admin). Kolom `users.is_active` dan penolakan akun nonaktif di `RoleMiddleware.php:21-29` sudah ada; yang belum ada hanya halaman dan route kelola akun | Implementasi fitur (tanpa perubahan skema basis data) | Diperbaiki di kode (FIX-01) |
+| GAP-02 | FR-06 "diajukan Staff Gudang, disetujui Admin" | Merge langsung oleh Admin, tanpa alur pengajuan | Pembaruan Use Case (CR-01) | **Ditutup** — kebutuhan diubah oleh CR-01 (6 Des 2026) |
 | GAP-03 | FR-07 reorder point diatur Admin | Route `PUT /reorder` untuk Staff Pembelian (Admin juga lolos karena superuser) | Penyesuaian hak akses **atau** pembaruan Use Case bila aktor saat ini disengaja | Menunggu keputusan tim |
+
+**Change Request (perubahan kebutuhan setelah Test 1):**
+
+| ID | Kebutuhan | Perubahan | Alasan | Disetujui | Dampak Pengujian |
+|---|---|---|---|---|---|
+| CR-01 | FR-06 | Penggabungan item duplikat dilakukan langsung oleh Admin; alur "Staff Gudang mengajukan, Admin menyetujui" dihapus dari Use Case | Keputusan pemilik proyek: alur saat ini disengaja | Pemilik proyek, 6 Des 2026 | TC-167 (MRG-010) dibatalkan; GAP-02 ditutup |
+| CR-02 | FR-02 (AKUN-005) | Pengaman "Admin tidak dapat menonaktifkan akunnya sendiri" **bukan** kebutuhan | Keputusan pemilik proyek. Risiko diterima: bila satu-satunya Admin menonaktifkan akunnya, pemulihan melalui basis data | Pemilik proyek, 6 Des 2026 | TC-037 (AKUN-005) dibatalkan |
+
+Dokumen Use Case tim (`M06c_UseCase`) perlu diperbarui sesuai CR-01 oleh tim proyek.
 
 ## 13. Persetujuan
 
@@ -333,4 +342,5 @@ Diambil dari Model Kebutuhan (Use Case) `M06c_UseCase.pdf`, karena dokumen SKPL 
 | Versi | Tanggal | Perubahan |
 |---|---|---|
 | 1.0 | 6 Desember 2026 | Draf awal |
+| 1.2 | 6 Desember 2026 | Setelah Test 1: CR-01 (FR-06 merge oleh Admin) dan CR-02 (AKUN-005 bukan kebutuhan); status GAP-01 diperbaiki (FIX-01), GAP-02 ditutup (FIX-04) |
 | 1.1 | 6 Desember 2026 | FR-02 (ubah/nonaktifkan akun) dipindah dari Out of Scope ke In Scope sebagai F-19; ditambahkan jenis temuan *Defect* dan *Gap kebutuhan*; gap kebutuhan berstatus Fail pada Test 1 dan diuji ulang dengan test case yang sama pada Test 2; tabel GAP diberi rencana penyelesaian; batasan BT-07 lama (FR-02) dihapus sehingga BT-08 menjadi BT-07 |

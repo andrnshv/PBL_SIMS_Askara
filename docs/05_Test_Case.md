@@ -143,7 +143,7 @@ Fitur belum tersedia pada `fce5a1d`. Test case dirancang dari Use Case FR-02 dan
 | TC-034 | TS-14 | AKUN-002 | [UI] 1) Admin mengubah U-AKN: nama, email, peran menjadi Staff Gudang 2) Login sebagai akun tersebut 3) Buka `/sales` dan `/stock/opname/create` | U-AKN → `TC034 Akun Diubah`, `tc034@test.com` | Perubahan tersimpan; login memakai email baru berhasil; `/sales` = 403 dan `/stock/opname/create` = 200 | P0 |
 | TC-035 | TS-15 | AKUN-003 | [UI] 1) Admin menonaktifkan akun TC-034 2) Login sebagai akun tersebut | Akun TC-034 | Status tampil nonaktif; login ditolak dengan pesan "Email atau password salah, atau akun tidak aktif." | P0 |
 | TC-036 | TS-15 | AKUN-004 | [UI] 1) Admin mengaktifkan kembali akun TC-035 2) Login | Akun TC-034 | Login berhasil ke dashboard | P0 |
-| TC-037 | TS-15 | AKUN-005 | [UI] Admin mencoba menonaktifkan akunnya sendiri | U-ADM | Ditolak dengan pesan; U-ADM tetap aktif dan tetap dapat login *(needs-clarification)* | P1 |
+| TC-037 | TS-15 | AKUN-005 | [UI] Admin mencoba menonaktifkan akunnya sendiri | U-ADM | Ditolak dengan pesan; U-ADM tetap aktif dan tetap dapat login *(needs-clarification; **dibatalkan oleh CR-02 setelah Test 1**)* | P1 |
 
 ### 2.4 SC-04 Master Produk (TS-16 s.d. TS-21)
 
@@ -335,7 +335,7 @@ Prasyarat PK-01. Setiap TC mencatat penanda waktu sebelum aksi dan hanya membaca
 | TC-164 | TS-69 | MRG-007 | [UI] 1) Sumber ada di PO draft, merge 2) Sumber ada di draft opname, merge | `TC164-A` | Langkah 1: pesan berisi "masih ada di Purchase Order yang belum selesai"; langkah 2: pesan berisi "masih ada di dokumen stock opname yang belum selesai" | P0 |
 | TC-165 | TS-69 | MRG-008 | [API] Merge ke tujuan berstatus Tidak Aktif | `TC165-B` nonaktif | Pesan "Varian tujuan harus berstatus Aktif." | P1 |
 | TC-166 | TS-69 | MRG-009 | [UI] Buka halaman merge produk dengan satu varian | `TC166 Produk` | Dialihkan ke detail produk dengan pesan "Penggabungan membutuhkan minimal dua varian yang belum digabung dan minimal satu varian berstatus Aktif." | P2 |
-| TC-167 | TS-70 | MRG-010 | [UI] 1) Gudang buka detail produk dan ajukan penggabungan 2) Admin melihat pengajuan dan menyetujui | Produk `TC167 Produk` dengan dua varian pcs | Gudang dapat mengirim pengajuan; Admin dapat menyetujui dan merge dijalankan *(needs-clarification, GAP-02)* | P1 |
+| TC-167 | TS-70 | MRG-010 | [UI] 1) Gudang buka detail produk dan ajukan penggabungan 2) Admin melihat pengajuan dan menyetujui | Produk `TC167 Produk` dengan dua varian pcs | Gudang dapat mengirim pengajuan; Admin dapat menyetujui dan merge dijalankan *(needs-clarification, GAP-02; **dibatalkan oleh CR-01 setelah Test 1**)* | P1 |
 
 ### 2.16 SC-16 Migrasi Accurate (TS-71 s.d. TS-75)
 
