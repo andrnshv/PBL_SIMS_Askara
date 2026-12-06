@@ -45,7 +45,7 @@ class MenuHelper
                 ],
             ],
             [
-                'icon' => 'package',
+                'icon' => 'import',
                 'name' => 'Migrasi Accurate',
                 'path' => '/accurate-migration',
                 'roles' => ['staff_gudang'],
@@ -62,7 +62,7 @@ class MenuHelper
                 'roles' => ['staff_pembelian'],
             ],
             [
-                'icon' => 'warehouse',
+                'icon' => 'truck',
                 'name' => 'Supplier',
                 'path' => '/suppliers',
                 'roles' => ['staff_pembelian'],
@@ -140,7 +140,7 @@ class MenuHelper
     {
         $groups = [
             ['title' => 'Menu', 'items' => self::getMainNavItems()],
-            ['title' => 'Others', 'items' => self::getOthersItems()],
+            ['title' => 'Lainnya', 'items' => self::getOthersItems()],
         ];
 
         return array_values(array_filter($groups, fn ($g) => $g['items'] !== []));
@@ -219,6 +219,10 @@ class MenuHelper
             'support-ticket' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 7A2 2 0 0 1 6 5H18A2 2 0 0 1 20 7V10A2 2 0 0 0 20 14V17A2 2 0 0 1 18 19H6A2 2 0 0 1 4 17V14A2 2 0 0 0 4 10V7Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 8V16M12 11H12.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
 
             'email' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M4 7L12 13L20 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+
+            'import' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3V15M12 15L7.5 10.5M12 15L16.5 10.5M4 17V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+
+            'truck' => '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 6H14V16H3V6ZM14 9.5H17.5L21 13V16H14M7.5 19.5H7.51M17.5 19.5H17.51" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
         ];
 
         return $icons[$iconName] ?? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15 9L22 9.5L16.5 14.5L18 22L12 18L6 22L7.5 14.5L2 9.5L9 9L12 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
