@@ -79,7 +79,23 @@ class UserController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($account->id)],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($account->id),
+                function (string $attribute, mixed $value, \Closure $fail) use ($account): void {
+                    $exists = User::query()
+                        ->where('id', '!=', $account->id)
+                        ->whereRaw('LOWER(email) = ?', [mb_strtolower((string) $value)])
+                        ->exists();
+
+                    if ($exists) {
+                        $fail('Email ini sudah terdaftar.');
+                    }
+                },
+            ],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
