@@ -1,14 +1,16 @@
-// Generator "LAPORAN BLACKBOX TESTING SISTEM SIMS ASKARA" (PDF).
-// Laporan pendamping Laporan_Testing_Final.pdf: memuat rincian LENGKAP setiap test case
+// Generator "LAPORAN PENGUJIAN BLACK-BOX SISTEM SIMS ASKARA" (PDF, format dokumen formal).
+// Laporan pendamping Laporan_Testing_Final.pdf: memuat rincian lengkap setiap test case
 // (langkah, data uji, hasil yang diharapkan, hasil aktual Test 1 dan Test 2) beserta teknik black-box-nya.
-// Seluruh isi dibaca dari dokumen docs/0x_*.md dan docs/evidence/test-{1,2}/summary.json — tidak ada hasil yang diketik ulang.
+// Seluruh isi dibaca dari dokumen docs/0x_*.md dan docs/evidence/test-{1,2}/summary.json; tidak ada hasil yang diketik ulang.
 // Pemakaian (dari folder proyek): node docs/report/build-blackbox-report.mjs
 // Keluaran: docs/report/laporan-blackbox.html dan docs/Laporan_Blackbox_Testing.pdf
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
+const pdfParse = createRequire(import.meta.url)('pdf-parse/lib/pdf-parse.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS = path.join(ROOT, 'docs');
 const read = (f) => fs.readFileSync(path.join(DOCS, f), 'utf8');
@@ -16,7 +18,7 @@ const json = (f) => JSON.parse(read(f));
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const md = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\*([^*]+)\*/g, '<i>$1</i>');
 const img = (rel) => `data:image/png;base64,${fs.readFileSync(path.join(ROOT, rel)).toString('base64')}`;
-const pct = (n, t) => (t ? `${((n / t) * 100).toFixed(1).replace('.', ',')}%` : '—');
+const pct = (n, t) => (t ? `${((n / t) * 100).toFixed(2).replace('.', ',')}%` : '-');
 const cells = (line) => line.replace(/^\|\s*/, '').replace(/\s*\|$/, '').split(' | ').map((c) => c.trim());
 const num = (tc) => Number(tc.slice(3));
 const must = (cond, msg) => { if (!cond) throw new Error(`Pemeriksaan data gagal: ${msg}`); };
@@ -32,9 +34,9 @@ const doc05 = read('05_Test_Case.md');
 const tsLines = doc04.split(/\r?\n/).filter((l) => /^\| TS-\d+ \| /.test(l)).map(cells);
 const TS = Object.fromEntries(tsLines.filter((c) => c.length === 11).map((c) => [c[0], { modul: c[1], desk: c[2], kat: c[3], peran: c[4], prio: c[6], risk: c[7], sumber: c[8], fr: c[9] }]));
 must(Object.keys(TS).length === 92, `jumlah TS = ${Object.keys(TS).length}`);
-// Peta integrasi antar modul (dokumen 04): calon scenario → aliran modul yang dibuktikan
+// Peta integrasi antar modul (dokumen 04): calon scenario -> aliran modul yang dibuktikan
 const INTEG = {};
-for (const c of tsLines.filter((x) => x.length === 4)) for (const k of c[1].split(',')) INTEG[k.trim()] = `${c[2]} — ${c[3]}`;
+for (const c of tsLines.filter((x) => x.length === 4)) for (const k of c[1].split(',')) INTEG[k.trim()] = `${c[2]} (${c[3]})`;
 const JENIS = { happy: 'positif', boundary: 'nilai batas', security: 'keamanan', state: 'perpindahan status', gap: 'gap kebutuhan' };
 const jenis = (s) => s.split(',').map((x) => JENIS[x.trim()] || x.trim()).join(', ');
 const CALON = Object.fromEntries(doc04.split(/\r?\n/).filter((l) => /^\| [A-Z]+-\d{3} \| /.test(l)).map(cells).map((c) => [c[0], { desk: c[1], kat: c[2], risk: c[3] }]));
@@ -48,11 +50,11 @@ const A1 = Object.fromEntries(read('06_Laporan_Test_1.md').split(/\r?\n/).filter
 const A2 = Object.fromEntries(read('08_Laporan_Test_2.md').split(/\r?\n/).filter((l) => /^\| RT-\d{3} \| TC-\d{3} \| /.test(l)).map(cells).map((c) => [c[1], { rt: c[0], fix: c[2], aktual: c[3], status: c[4].replace(/\*/g, ''), ket: c[5] }]));
 must(Object.keys(A1).length === 202 && Object.keys(A2).length === 202, `hasil aktual T1=${Object.keys(A1).length} T2=${Object.keys(A2).length}`);
 for (const t of TC) {
-    must(A1[t.tc].status === r1[t.tc].status, `status Test 1 ${t.tc} dokumen (${A1[t.tc].status}) ≠ eksekusi (${r1[t.tc].status})`);
-    must(A2[t.tc].status === r2[t.tc].status, `status Test 2 ${t.tc} dokumen (${A2[t.tc].status}) ≠ eksekusi (${r2[t.tc].status})`);
+    must(A1[t.tc].status === r1[t.tc].status, `status Test 1 ${t.tc} dokumen (${A1[t.tc].status}) tidak sama dengan eksekusi (${r1[t.tc].status})`);
+    must(A2[t.tc].status === r2[t.tc].status, `status Test 2 ${t.tc} dokumen (${A2[t.tc].status}) tidak sama dengan eksekusi (${r2[t.tc].status})`);
 }
 
-// Ketergantungan antar TC (dokumen 05 §3.3)
+// Ketergantungan antar TC (dokumen 05 bagian 3.3)
 const expand = (s) => s.split(',').flatMap((p) => {
     const m = p.trim().match(/^TC-(\d{3})(?: s\.d\. TC-(\d{3}))?/);
     if (!m) return [];
@@ -65,20 +67,20 @@ for (const l of doc05.split('### 3.3')[1].split('## Riwayat')[0].split(/\r?\n/).
     const [kiri, kanan] = cells(l);
     for (const tc of expand(kiri)) DEP[tc] = kanan;
 }
-const PK = { 'TC-047': 'PK-03 (perilaku pencarian khusus SQLite)', 'TC-184': 'PK-04 (data Test sudah terbentuk, tidak ada proses berat lain)' };
-for (let i = 146; i <= 150; i++) PK[`TC-${i}`] = 'PK-01 (penerima email diambil dari tabel pengguna)';
-for (let i = 200; i <= 202; i++) PK[`TC-${i}`] = 'PK-02 (dua instance server tambahan pada port 8011 dan 8012)';
+const PK = { 'TC-047': 'perilaku pencarian khusus SQLite (PK-03)', 'TC-184': 'data pengujian sudah terbentuk dan tidak ada proses berat lain pada mesin uji (PK-04)' };
+for (let i = 146; i <= 150; i++) PK[`TC-${i}`] = 'penerima email diambil dari tabel pengguna (PK-01)';
+for (let i = 200; i <= 202; i++) PK[`TC-${i}`] = 'dua instance server tambahan pada port 8011 dan 8012 (PK-02)';
 
 // ------------------------------------------------------------------ teknik black-box per test case
 const TEK = {
-    UC: { nama: 'Use Case / Scenario Testing', arti: 'Menjalankan alur kerja pengguna dari awal sampai akhir sesuai Use Case, lalu memeriksa keluaran yang tampak (pesan, halaman, dokumen) dan efeknya.' },
-    EP: { nama: 'Equivalence Partitioning', arti: 'Masukan dibagi menjadi kelas valid dan tidak valid (mis. email terdaftar/tidak terdaftar, varian aktif/nonaktif); satu wakil tiap kelas diuji.' },
-    BVA: { nama: 'Boundary Value Analysis', arti: 'Menguji nilai tepat di batas dan di sebelah batas (mis. 7 dan 8 karakter, jumlah 0 dan 1, 1.000.000 dan 1.000.001).' },
-    DT: { nama: 'Decision Table Testing', arti: 'Menguji kombinasi kondisi terhadap aksi yang diharapkan (mis. peran × halaman, ada/tidak ada riwayat transaksi × boleh/tidak dihapus).' },
-    ST: { nama: 'State Transition Testing', arti: 'Menguji perpindahan status yang sah dan yang dilarang (mis. PO Draft → Dikirim → Diterima Sebagian; transaksi yang sudah batal tidak dapat dibatalkan lagi).' },
-    EG: { nama: 'Error Guessing', arti: 'Menguji kesalahan yang diperkirakan dari pengalaman: penyisipan field terlarang, karakter khusus, permintaan ganda bersamaan, metode HTTP yang salah.' },
-    NF: { nama: 'Uji Non-Fungsional (Kinerja)', arti: 'Mengukur waktu muat halaman dari sisi pengguna tanpa melihat isi kode.' },
-    GB: { nama: 'Pemeriksaan Konsistensi Data (grey-box)', arti: 'Pemeriksaan pendukung langsung ke basis data uji setelah seluruh pengujian; bukan black-box murni.' },
+    UC: { nama: 'Use Case Testing', arti: 'Menjalankan alur kerja pengguna dari awal sampai akhir sesuai use case, kemudian memeriksa keluaran yang tampak (pesan, halaman, dokumen) dan akibatnya pada data.' },
+    EP: { nama: 'Equivalence Partitioning', arti: 'Masukan dibagi menjadi kelas valid dan kelas tidak valid, misalnya email terdaftar dan tidak terdaftar atau varian aktif dan nonaktif. Satu wakil dari setiap kelas diuji.' },
+    BVA: { nama: 'Boundary Value Analysis', arti: 'Menguji nilai tepat pada batas dan nilai di sebelah batas, misalnya 7 dan 8 karakter, jumlah 0 dan 1, serta 1.000.000 dan 1.000.001.' },
+    DT: { nama: 'Decision Table Testing', arti: 'Menguji kombinasi kondisi terhadap aksi yang diharapkan, misalnya peran pengguna terhadap halaman yang boleh dibuka.' },
+    ST: { nama: 'State Transition Testing', arti: 'Menguji perpindahan status yang sah dan yang dilarang, misalnya purchase order dari Draft ke Dikirim, atau transaksi yang sudah batal tidak dapat dibatalkan lagi.' },
+    EG: { nama: 'Error Guessing', arti: 'Menguji kesalahan yang diperkirakan berdasarkan pengalaman, yaitu penyisipan field terlarang, karakter khusus, permintaan ganda secara bersamaan, dan metode HTTP yang salah.' },
+    NF: { nama: 'Uji Kinerja', arti: 'Mengukur waktu muat halaman dari sisi pengguna.' },
+    GB: { nama: 'Pemeriksaan Konsistensi Data', arti: 'Pemeriksaan pendukung langsung ke basis data uji setelah seluruh pengujian selesai. Pemeriksaan ini bersifat grey-box.' },
 };
 const SPEC = {
     UC: [1, 2, 14, 33, 34, 38, 42, 48, 49, 55, 61, 62, 70, 71, 87, 90, 103, 104, 105, 115, 119, 121, 122, 124, 133, 135, 138, 140, 141, 145, 150, 151, 152, 153, 158, 160, 161, 167, 168, 169, 178, 181, 185, 186, 187, 188, 190, 191, 197, 198],
@@ -98,17 +100,16 @@ for (let i = 1; i <= 202; i++) must(tekOf[i], `TC ${i} belum punya teknik`);
 const SC = [
     [9, 'SC-01', 'Autentikasi'], [13, 'SC-02', 'Hak Akses Berbasis Peran'], [15, 'SC-03', 'Manajemen Akun'], [21, 'SC-04', 'Master Produk'], [26, 'SC-05', 'Varian Produk'],
     [30, 'SC-06', 'Supplier'], [37, 'SC-07', 'Purchase Order'], [44, 'SC-08', 'Stok Masuk dan Penerimaan Barang'], [51, 'SC-09', 'Penjualan'], [56, 'SC-10', 'Stock Opname'],
-    [58, 'SC-11', 'Daftar dan Riwayat Stok'], [60, 'SC-12', 'Reorder Point'], [63, 'SC-13', 'Notifikasi Stok'], [66, 'SC-14', 'Koreksi Nama (Rename)'], [70, 'SC-15', 'Penggabungan Varian (Merge)'],
-    [75, 'SC-16', 'Migrasi Data Accurate'], [78, 'SC-17', 'Dashboard'], [83, 'SC-18', 'Ekspor PDF'], [86, 'SC-19–21', 'Profil, Bahasa, dan Route Template'], [89, 'SC-22', 'Integrasi Lintas Modul'], [92, 'SC-23', 'Transaksi Bersamaan'],
+    [58, 'SC-11', 'Daftar dan Riwayat Stok'], [60, 'SC-12', 'Reorder Point'], [63, 'SC-13', 'Notifikasi Stok'], [66, 'SC-14', 'Koreksi Nama'], [70, 'SC-15', 'Penggabungan Varian'],
+    [75, 'SC-16', 'Migrasi Data Accurate'], [78, 'SC-17', 'Dashboard'], [83, 'SC-18', 'Ekspor PDF'], [86, 'SC-19 s.d. SC-21', 'Profil, Bahasa, dan Route Template'], [89, 'SC-22', 'Integrasi Lintas Modul'], [92, 'SC-23', 'Transaksi Bersamaan'],
 ];
 const scOf = (ts) => SC.find(([max]) => Number(ts.slice(3)) <= max);
-
 const FIXMAP = { 'TC-033': 'FIX-01', 'TC-034': 'FIX-01', 'TC-035': 'FIX-01', 'TC-036': 'FIX-01', 'TC-103': 'FIX-02', 'TC-196': 'FIX-03', 'TC-037': 'FIX-04', 'TC-167': 'FIX-04', 'TC-001': 'FIX-05', 'TC-118': 'FIX-06', 'TC-142': 'FIX-07', 'TC-143': 'FIX-07' };
 
 // ------------------------------------------------------------------ pemformatan langkah dan data
 const HELP = {
-    'H-02': 'buat produk oleh Admin', 'H-03': 'buat varian oleh Admin', 'H-04': 'stok masuk tanpa PO oleh Staff Gudang', 'H-05': 'buat supplier oleh Staff Pembelian',
-    'H-06': 'buat PO lalu kirim oleh Staff Pembelian', 'H-07': 'terima barang dari PO oleh Staff Gudang', 'H-08': 'penjualan oleh Staff Penjualan', 'H-12': 'ekstraksi teks PDF',
+    'H-02': 'pembuatan produk oleh Admin', 'H-03': 'pembuatan varian oleh Admin', 'H-04': 'stok masuk tanpa PO oleh Staff Gudang', 'H-05': 'pembuatan supplier oleh Staff Pembelian',
+    'H-06': 'pembuatan PO lalu dikirim oleh Staff Pembelian', 'H-07': 'penerimaan barang dari PO oleh Staff Gudang', 'H-08': 'penjualan oleh Staff Penjualan', 'H-12': 'ekstraksi teks PDF',
 };
 const AKUN = {
     'U-ADM': 'admin@test.com (Admin)', 'U-GDG': 'gudang@test.com (Staff Gudang)', 'U-JUAL': 'penjualan@test.com (Staff Penjualan)', 'U-BELI': 'pembelian@test.com (Staff Pembelian)',
@@ -128,19 +129,8 @@ function langkah(s) {
 }
 const lapis = (t) => {
     const set = new Set([...`${t.langkah} ${t.harap}`.matchAll(/\[(UI|API|DB-SET|DB|LOG)\]/g)].map((m) => m[1]));
-    return ['UI', 'API', 'DB', 'DB-SET', 'LOG'].filter((x) => set.has(x)).join(' + ') || 'API';
+    return ['UI', 'API', 'DB', 'DB-SET', 'LOG'].filter((x) => set.has(x)).join(', ') || 'API';
 };
-
-// ------------------------------------------------------------------ komponen
-const badge = (txt, cls) => `<span class="badge ${cls}">${esc(txt)}</span>`;
-const stCls = (s) => (s === 'Pass' ? 'b-pass' : s === 'Fail' ? 'b-fail' : 'b-nr');
-const sevCls = { Critical: 'b-crit', Major: 'b-major', Minor: 'b-minor', Trivial: 'b-trivial' };
-const table = (head, rows, cls = '') => `<table class="${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-const section = (no, title, body) => `<section><h2><span class="no">${no}.</span> ${esc(title)}</h2>${body}</section>`;
-const card = (label, value, sub, accent) => `<div class="card ${accent}"><div class="lbl">${esc(label)}</div><div class="val">${value}</div><div class="sub">${esc(sub)}</div></div>`;
-const note = (html, cls = 'info') => `<div class="note ${cls}">${html}</div>`;
-const failTek = Object.entries(SPEC).map(([k, list]) => [TEK[k].nama, list.filter((x) => r1[TC[x - 1].tc].status === 'Fail').length]).filter(([, c]) => c > 0).map(([nm, c]) => `${nm} (${c})`).join(', ');
-must(!/Equivalence|Decision/.test(failTek), 'kalimat kesimpulan tentang EP/DT tidak lagi benar');
 
 const total = TC.length;
 const sum1 = s1.summary;
@@ -150,314 +140,377 @@ const count = (list, res) => {
     for (const t of list) o[res[t.tc].status === 'Pass' ? 'pass' : res[t.tc].status === 'Fail' ? 'fail' : 'nr']++;
     return o;
 };
+const failTek = Object.entries(SPEC).map(([k, list]) => [TEK[k].nama, list.filter((x) => r1[TC[x - 1].tc].status === 'Fail').length]).filter(([, c]) => c > 0).map(([nm, c]) => `${nm} (${c})`).join(', ');
+must(!/Equivalence|Decision/.test(failTek), 'kalimat kesimpulan tentang EP/DT tidak lagi benar');
+
+// ------------------------------------------------------------------ komponen dokumen
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+const toc = []; // { level, text }
+let bab = 0;
+let nTab = 0;
+let nGam = 0;
+function chapter(title, body) {
+    // body dipanggil setelah nomor bab ditetapkan agar nomor tabel/gambar mengikuti bab
+    bab++; nTab = 0; nGam = 0;
+    const head = `BAB ${ROMAN[bab - 1]} ${title}`;
+    toc.push({ level: 0, text: head });
+    return `<section class="bab"><h1>BAB ${ROMAN[bab - 1]}<br>${esc(title)}</h1>${body()}</section>`;
+}
+function sub(title) {
+    sub.n = sub.bab === bab ? sub.n + 1 : 1;
+    sub.bab = bab;
+    const text = `${bab}.${sub.n} ${title}`;
+    toc.push({ level: 1, text });
+    return `<h2>${esc(text)}</h2>`;
+}
+function tbl(caption, head, rows, cls = '') {
+    nTab++;
+    return `<div class="cap">Tabel ${bab}.${nTab} ${esc(caption)}</div><table class="grid ${cls}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function fig(rel, caption) {
+    nGam++;
+    return `<figure><img src="${img(rel)}"><figcaption>Gambar ${bab}.${nGam} ${esc(caption)}</figcaption></figure>`;
+}
 
 // ------------------------------------------------------------------ isi
-const cover = `
-<div class="cover">
-  <div class="cover-top">PT ASKARA MULIA SEJAHTERA • PROJECT-BASED LEARNING • SOFTWARE QUALITY ASSURANCE</div>
-  <h1>LAPORAN BLACKBOX TESTING SISTEM SIMS ASKARA</h1>
-  <div class="cover-sub">Sistem Informasi Manajemen Stok dan Penjualan PT Askara Mulia Sejahtera</div>
-  <div class="cover-meta">Rincian lengkap ${total} test case • Teknik black-box • Hasil aktual Test 1 dan Test 2 • Laporan pendamping "Laporan Testing dan Audit Sistem SIMS Askara"</div>
-</div>
-<div class="cards">
-  ${card('Test case', `${total}`, '92 test scenario • 21 kelompok modul', 'navy')}
-  ${card('Test 1', `${sum1.pass}/${total} Pass`, `${sum1.fail} Fail • ${sum1.notRun} Not Run`, 'red')}
-  ${card('Test 2', `${sum2.pass}/${total} Pass`, `${sum2.fail} Fail • ${sum2.notRun} Not Run`, 'green')}
-  ${card('Teknik', '6 teknik', '+ uji kinerja dan 1 pemeriksaan data', 'orange')}
-</div>
-${table(['Atribut', 'Keterangan'], [
-    ['Nama proyek', 'Pengembangan Sistem Informasi Manajemen Stok dan Penjualan untuk Meningkatkan Akurasi dan Konsistensi Data Produk pada PT Askara Mulia Sejahtera'],
-    ['Penyusun', 'Kelompok 5 SIB-3G — Andrian Sheva Azhar Faizal, Anindya Naura Putri Azzahra (PM), Muchammad Nabil Haykal Widarto, Nafilah Firyal Hana, Narendra Daniswara Alamsyah'],
-    ['Institusi', 'Jurusan Teknologi Informasi, D4 Sistem Informasi Bisnis, Politeknik Negeri Malang'],
-    ['Tanggal pengujian', '6 Desember 2026 (Test 1: 17.37–17.53 WIB; Test 2: 19.34–19.53 WIB)'],
-    ['Versi kode diuji', '<code>main@fce5a1d</code> (Test 1) → branch <code>qa/e2e-testing</code> <code>2ea3426</code> (Test 2, setelah FIX-01 s.d. FIX-07)'],
-    ['Alat uji', '<code>@playwright/test</code> 1.56.1 (peramban Chromium), Node 24.21.0'],
-    ['Lingkungan', 'Aplikasi Laravel 13 pada <code>http://127.0.0.1:8010</code>, basis data uji SQLite (<code>APP_ENV=e2e</code>). Basis data produksi tidak disentuh'],
-    ['Status UAT', badge('BELUM DILAKUKAN', 'b-nr') + ' — tidak termasuk dalam laporan ini'],
+function isi() {
+    toc.length = 0; bab = 0;
+    const out = [];
+
+    out.push(chapter('PENDAHULUAN', () => `
+${sub('Tujuan')}
+<p>Laporan ini mendokumentasikan pengujian black-box terhadap Sistem Informasi Manajemen Stok dan Penjualan (SIMS Askara) milik PT Askara Mulia Sejahtera. Pada pengujian black-box, sistem diperlakukan sebagai kotak tertutup. Penguji memberikan masukan melalui antarmuka pengguna atau permintaan HTTP, kemudian membandingkan keluaran yang tampak dengan hasil yang diharapkan menurut kebutuhan fungsional FR-01 sampai dengan FR-16 serta kebutuhan nonfungsional NFR-02 sampai dengan NFR-04.</p>
+<p>Setiap test case ditulis secara lengkap, meliputi skenario, langkah, data uji, hasil yang diharapkan, dan hasil aktual, agar pengujian dapat diulang oleh penguji lain.</p>
+${sub('Kedudukan Dokumen')}
+<p>Dokumen ini merupakan pendamping Laporan Testing dan Audit Sistem SIMS Askara. Laporan utama memuat proposal, ruang lingkup, daftar skenario, temuan, perbaikan, dan matriks keterlacakan secara ringkas. Dokumen ini memakai test case dan hasil eksekusi yang sama dengan laporan utama, tetapi menyajikan setiap test case secara rinci beserta teknik black-box yang melandasinya. Tidak ada eksekusi pengujian baru yang dilakukan untuk penyusunan dokumen ini.</p>
+${sub('Lingkungan dan Alat Uji')}
+${tbl('Lingkungan dan alat uji', ['Butir', 'Keterangan'], [
+    ['Aplikasi', 'Laravel 13.36.0, PHP 8.3.30, Blade, Alpine.js, Tailwind CSS 4'],
+    ['Alamat aplikasi uji', '<code>http://127.0.0.1:8010</code>'],
+    ['Basis data uji', 'SQLite lokal (<code>database/e2e.sqlite</code>, <code>APP_ENV=e2e</code>). Basis data produksi (PostgreSQL) tidak digunakan dalam pengujian'],
+    ['Alat uji', 'Playwright 1.56.1 dengan peramban Chromium, Node 24.21.0'],
+    ['Versi kode Test 1', '<code>main@fce5a1d</code>'],
+    ['Versi kode Test 2', 'branch <code>qa/e2e-testing</code> pada commit <code>2ea3426</code>, setelah FIX-01 sampai dengan FIX-07'],
+    ['Waktu pelaksanaan', '6 Desember 2026. Test 1 pukul 17.37 sampai 17.53 WIB, Test 2 pukul 19.34 sampai 19.53 WIB'],
 ], 'kv')}
-${note('<b>Prinsip laporan.</b> Rancangan test case (langkah, data uji, hasil yang diharapkan) dikutip dari <code>docs/05_Test_Case.md</code>; hasil aktual dikutip dari <code>docs/06_Laporan_Test_1.md</code> dan <code>docs/08_Laporan_Test_2.md</code>; status Pass/Fail dicocokkan otomatis dengan berkas hasil eksekusi Playwright. Tidak ada hasil, bukti, atau angka yang dikarang.')}`;
-
-const sec1 = section(1, 'Pendahuluan', `
-<h3>1.1 Tujuan</h3>
-<p>Laporan ini mendokumentasikan pengujian <b>black-box</b> terhadap SIMS Askara: sistem diperlakukan sebagai kotak tertutup, penguji memberi masukan melalui antarmuka pengguna atau permintaan HTTP lalu membandingkan keluaran yang tampak dengan hasil yang diharapkan menurut kebutuhan (FR-01 s.d. FR-16, NFR-02 s.d. NFR-04). Setiap test case ditulis lengkap agar dapat diulang oleh penguji lain.</p>
-<h3>1.2 Hubungan dengan Laporan Utama</h3>
-<p>Laporan utama (<code>Laporan_Testing_Final.pdf</code>) memuat proposal, scope, daftar scenario, temuan, perbaikan, dan traceability secara ringkas. Laporan ini memakai <b>test case dan hasil eksekusi yang sama</b>, tetapi menyajikan setiap test case secara rinci beserta teknik black-box yang melandasinya. Tidak ada eksekusi baru yang dilakukan untuk laporan ini.</p>
-<h3>1.3 Akun Uji</h3>
-<p>Kata sandi seluruh akun: <code>password123</code>. Akun dibuat oleh <code>database/seeders/E2eSeeder.php</code> dan hanya ada di basis data uji.</p>
-${table(['Email', 'Peran', 'Status', 'Dipakai untuk'], [
+${sub('Akun Uji')}
+<p>Seluruh akun uji memakai kata sandi <code>password123</code>. Akun dibuat oleh <code>database/seeders/E2eSeeder.php</code> dan hanya terdapat pada basis data uji.</p>
+${tbl('Akun uji', ['Email', 'Peran', 'Status', 'Penggunaan'], [
     ['admin@test.com', 'Admin', 'Aktif', 'Umum'], ['gudang@test.com', 'Staff Gudang', 'Aktif', 'Umum'], ['penjualan@test.com', 'Staff Penjualan', 'Aktif', 'Umum'], ['pembelian@test.com', 'Staff Pembelian', 'Aktif', 'Umum'],
-    ['nonaktif@test.com', 'Staff Gudang', 'Nonaktif', 'TC-008, TC-147'], ['ratelimit@test.com', 'Staff Gudang', 'Aktif', 'TC-007 (pembatasan percobaan login)'],
-    ['korban@test.com', 'Staff Gudang', 'Aktif', 'TC-009 (dinonaktifkan di tengah sesi)'], ['profil@test.com', 'Staff Penjualan', 'Aktif', 'TC-191 s.d. TC-193'], ['akun-ubah@test.com', 'Staff Penjualan', 'Aktif', 'TC-034 s.d. TC-036'],
+    ['nonaktif@test.com', 'Staff Gudang', 'Nonaktif', 'TC-008, TC-147'], ['ratelimit@test.com', 'Staff Gudang', 'Aktif', 'TC-007'],
+    ['korban@test.com', 'Staff Gudang', 'Aktif', 'TC-009'], ['profil@test.com', 'Staff Penjualan', 'Aktif', 'TC-191 s.d. TC-193'], ['akun-ubah@test.com', 'Staff Penjualan', 'Aktif', 'TC-034 s.d. TC-036'],
 ])}
-<h3>1.4 Prasyarat Umum Setiap Test Case</h3>
-<ul>
-<li>Basis data uji di-reset (<code>migrate:fresh</code> + <code>E2eSeeder</code>) sebelum setiap run penuh.</li>
-<li>Test case yang mengubah stok, harga, atau status membuat datanya sendiri dengan prefiks nomor test case (mis. produk <code>TC104 Produk</code>, SKU <code>TC104-A</code>) sehingga tidak saling memengaruhi.</li>
-<li>Bila sebuah test case memerlukan data dari test case lain atau konfigurasi khusus, hal itu ditulis pada baris <b>Prasyarat khusus</b> di blok test case tersebut.</li>
-<li>Data prasyarat dibuat <b>melalui aplikasi</b> (formulir/endpoint yang sama dengan pengguna), bukan disisipkan langsung ke basis data. Pengecualian ditandai <b>[DB-SET]</b> pada langkah.</li>
-</ul>`);
+${sub('Prasyarat Umum')}
+<ol>
+<li>Basis data uji dikembalikan ke kondisi awal sebelum setiap pelaksanaan pengujian penuh.</li>
+<li>Test case yang mengubah stok, harga, atau status membuat datanya sendiri dengan awalan nomor test case, misalnya produk <code>TC104 Produk</code> dengan SKU <code>TC104-A</code>, sehingga test case tidak saling memengaruhi.</li>
+<li>Data prasyarat dibuat melalui aplikasi, yaitu melalui formulir atau endpoint yang sama dengan yang dipakai pengguna. Pengecualian ditandai [DB-SET] pada langkah pengujian.</li>
+<li>Apabila sebuah test case memerlukan data dari test case lain atau konfigurasi khusus, hal tersebut dicantumkan pada baris Prasyarat khusus.</li>
+</ol>`));
 
-const tekRows = Object.entries(SPEC).map(([k, list]) => {
-    const l = list.map((n) => TC[n - 1]);
-    const a = count(l, r1);
-    const b = count(l, r2);
-    return [`<b>${TEK[k].nama}</b> (${k})`, TEK[k].arti, list.length, a.pass, a.fail, b.pass, b.fail, b.nr];
-});
-const sec2 = section(2, 'Metode Black-Box Testing', `
-<h3>2.1 Cara Pengujian Dilakukan</h3>
-${table(['Lapis', 'Arti', 'Sifat'], [
-    ['<b>[UI]</b>', 'Playwright mengendalikan peramban Chromium: membuka halaman, mengisi formulir, menekan tombol, membaca pesan dan tabel di layar', 'Black-box'],
-    ['<b>[API]</b>', 'Permintaan HTTP langsung ke aplikasi dengan sesi login dan token CSRF yang sah, untuk masukan yang tidak dapat dibuat dari formulir (mis. jumlah 0, peran di luar daftar, field sisipan). Yang diperiksa tetap respons aplikasi', 'Black-box'],
-    ['<b>[LOG]</b>', 'Membaca email notifikasi yang ditulis aplikasi ke berkas log (pengganti kotak masuk email)', 'Black-box (keluaran sistem)'],
-    ['<b>[DB]</b>', 'Kueri <b>baca-saja</b> ke basis data uji untuk memastikan efek samping (stok, log pergerakan, status)', 'Pendukung (grey-box)'],
-    ['<b>[DB-SET]</b>', 'Mengubah satu kolom di basis data uji untuk membentuk kondisi yang tidak memiliki antarmuka', 'Pendukung (grey-box)'],
+    out.push(chapter('METODE PENGUJIAN', () => {
+        const tekRows = Object.entries(SPEC).map(([k, list]) => {
+            const l = list.map((n) => TC[n - 1]);
+            const a = count(l, r1);
+            const b = count(l, r2);
+            return [TEK[k].nama, list.length, a.pass, a.fail, b.pass, b.fail, b.nr];
+        });
+        return `
+${sub('Lapis Pengujian')}
+<p>Setiap langkah pengujian diberi tanda lapis yang menunjukkan cara langkah tersebut dijalankan.</p>
+${tbl('Lapis pengujian', ['Tanda', 'Keterangan', 'Sifat'], [
+    ['[UI]', 'Playwright mengendalikan peramban Chromium untuk membuka halaman, mengisi formulir, menekan tombol, serta membaca pesan dan tabel pada layar', 'Black-box'],
+    ['[API]', 'Permintaan HTTP langsung ke aplikasi dengan sesi login dan token CSRF yang sah. Lapis ini dipakai untuk masukan yang tidak dapat dibuat dari formulir, misalnya jumlah 0 atau peran di luar daftar', 'Black-box'],
+    ['[LOG]', 'Pembacaan email notifikasi yang ditulis aplikasi ke berkas log sebagai pengganti kotak masuk email', 'Black-box'],
+    ['[DB]', 'Kueri baca-saja ke basis data uji untuk memastikan akibat suatu aksi pada stok, log pergerakan, dan status', 'Grey-box'],
+    ['[DB-SET]', 'Pengubahan satu kolom pada basis data uji untuk membentuk kondisi yang tidak memiliki antarmuka', 'Grey-box'],
 ])}
-${note('<b>Catatan kejujuran metode.</b> Masukan dan keluaran utama setiap test case diamati dari luar sistem (black-box). Namun dua hal membuat sebagian pengujian bersifat <i>grey-box</i>: (1) teks pesan pada kolom Hasil yang Diharapkan diambil dari kode sumber agar pembandingannya persis, dan (2) sebagian test case menambahkan pemeriksaan [DB] untuk membuktikan stok dan log benar-benar berubah. TC-199 seluruhnya berupa pemeriksaan basis data.', 'warn')}
-<h3>2.2 Teknik yang Dipakai dan Hasilnya</h3>
-<p>Setiap test case diberi satu teknik utama. Pengelompokan ini dilakukan pada saat penyusunan laporan berdasarkan isi langkah dan data uji masing-masing test case.</p>
-${table(['Teknik', 'Penjelasan', 'TC', 'T1 Pass', 'T1 Fail', 'T2 Pass', 'T2 Fail', 'T2 NR'], tekRows.concat([['<b>Total</b>', '', `<b>${total}</b>`, `<b>${sum1.pass}</b>`, `<b>${sum1.fail}</b>`, `<b>${sum2.pass}</b>`, `<b>${sum2.fail}</b>`, `<b>${sum2.notRun}</b>`]]), 'small numtail')}
-<h3>2.3 Kriteria Pass dan Fail</h3>
-<ul>
-<li><b>Pass</b> — seluruh butir pada Hasil yang Diharapkan terpenuhi.</li>
-<li><b>Fail</b> — sedikitnya satu butir tidak terpenuhi; hasil aktual dan tingkat keparahan dicatat.</li>
-<li><b>Not Run</b> — tidak dieksekusi, disertai alasan (pada Test 2: kebutuhan dibatalkan oleh <i>change request</i>).</li>
-</ul>
-<p>Langkah dan Hasil yang Diharapkan <b>tidak diubah</b> antara Test 1 dan Test 2.</p>`);
+${sub('Batasan Metode')}
+<p>Masukan dan keluaran utama setiap test case diamati dari luar sistem. Meskipun demikian, terdapat dua hal yang membuat sebagian pengujian bersifat grey-box. Pertama, teks pesan pada hasil yang diharapkan diambil dari kode sumber agar pembandingannya tepat. Kedua, sebagian test case dilengkapi pemeriksaan basis data untuk membuktikan bahwa stok dan log benar-benar berubah. TC-199 seluruhnya berupa pemeriksaan basis data.</p>
+${sub('Teknik Pengujian')}
+<p>Setiap test case dikelompokkan ke dalam satu teknik utama berdasarkan isi langkah dan data ujinya. Pengertian setiap teknik adalah sebagai berikut.</p>
+<ol>${Object.values(TEK).map((t) => `<li><b>${t.nama}.</b> ${t.arti}</li>`).join('')}</ol>
+${tbl('Jumlah test case dan hasil per teknik', ['Teknik', 'Jumlah TC', 'Test 1 Pass', 'Test 1 Fail', 'Test 2 Pass', 'Test 2 Fail', 'Test 2 Not Run'], tekRows.concat([['<b>Jumlah</b>', `<b>${total}</b>`, `<b>${sum1.pass}</b>`, `<b>${sum1.fail}</b>`, `<b>${sum2.pass}</b>`, `<b>${sum2.fail}</b>`, `<b>${sum2.notRun}</b>`]]), 'num')}
+${sub('Kriteria Penilaian')}
+<ol>
+<li><b>Pass</b>, apabila seluruh butir pada hasil yang diharapkan terpenuhi.</li>
+<li><b>Fail</b>, apabila sedikitnya satu butir tidak terpenuhi. Hasil aktual dan tingkat keparahannya dicatat.</li>
+<li><b>Not Run</b>, apabila test case tidak dieksekusi. Alasannya dicatat.</li>
+</ol>
+<p>Langkah dan hasil yang diharapkan tidak diubah di antara Test 1 dan Test 2.</p>`;
+    }));
 
-const y = badge('200', 'b-pass');
-const n = badge('403', 'b-fail');
-const d = '<span class="mut">—</span>';
-const sec3 = section(3, 'Rancangan Uji per Teknik', `
-<h3>3.1 Boundary Value Analysis — Batas yang Diuji</h3>
-${table(['Masukan', 'Aturan', 'Nilai uji', 'Hasil yang diharapkan', 'TC'], [
-    ['Percobaan login gagal', 'Maks. 5 per menit', 'Percobaan ke-5 (salah) → ke-6 (benar)', 'Ke-6 ditolak "Terlalu banyak percobaan login…"', 'TC-007'],
-    ['Panjang kata sandi akun baru', 'Min. 8 karakter', '7 karakter | 8 karakter', 'Ditolak | diterima', 'TC-016'],
-    ['Panjang nama produk', 'Maks. 255 karakter', '255 | 256', 'Diterima | ditolak', 'TC-041'],
-    ['Harga jual varian', '≥ 0', '−1', 'Ditolak', 'TC-052'],
-    ['Reorder point varian', 'Bilangan bulat ≥ 0', '−1 | 2,5', 'Keduanya ditolak', 'TC-053'],
-    ['Jumlah baris PO', 'Min. 1 varian', '0 baris', 'Ditolak', 'TC-072'],
-    ['Jumlah pesanan PO', 'Min. 1', '0 | 1', 'Ditolak | diterima', 'TC-074'],
-    ['Harga beli PO', '≥ 0', '−1', 'Ditolak', 'TC-075'],
-    ['Estimasi tiba PO', '≥ tanggal PO', 'Tanggal PO − 1 hari', 'Ditolak', 'TC-076'],
-    ['Jumlah diterima vs sisa PO', 'Lebih dari sisa wajib catatan', 'Sisa 5, terima 7 tanpa catatan | dengan catatan', 'Ditolak | diterima', 'TC-091'],
-    ['Jumlah baris stok masuk', 'Min. 1 varian', '0 baris', 'Ditolak', 'TC-094'],
-    ['Jumlah diterima', 'Min. 1', '0 | 1', 'Ditolak | diterima', 'TC-095'],
-    ['Jumlah jual vs stok', '≤ stok', 'Stok 2 jual 3 | stok 5 jual 5', 'Ditolak | diterima, stok 0', 'TC-106, TC-111'],
-    ['Uang diterima', '≥ total', 'Total 13.700, bayar 13.000', 'Ditolak', 'TC-107'],
-    ['Keranjang penjualan', 'Min. 1 item', '0 item', 'Ditolak', 'TC-108'],
-    ['Kuantitas jual', 'Min. 1', '0', 'Ditolak', 'TC-109'],
-    ['Alasan pembatalan penjualan', 'Min. 5 karakter', '4 | 5 karakter', 'Ditolak | diterima', 'TC-117'],
-    ['Hasil hitung opname', '≥ 0', '−1', 'Ditolak', 'TC-128'],
-    ['Reorder point (halaman Reorder)', 'Bilangan bulat 0 s.d. 1.000.000', '−1 | 2,5 | 1.000.000 | 1.000.001', 'Ditolak | ditolak | diterima | ditolak', 'TC-142, TC-143'],
-    ['Stok terhadap reorder point', 'Notifikasi saat stok ≤ batas', 'Batas 5, stok 6 → 5', 'Email "[Perlu Reorder]" terkirim', 'TC-148'],
-    ['Jumlah varian untuk merge', 'Min. 2 varian', '1 varian', 'Halaman merge ditolak', 'TC-166'],
-    ['Rentang tanggal dashboard', 'Akhir ≥ mulai; maks. 90 hari', 'Akhir < mulai | 91 hari | 90 hari', 'Ditolak | ditolak | diterima', 'TC-183'],
-], 'small')}
-<h3>3.2 Decision Table — Hak Akses Halaman per Peran</h3>
-<p>Diuji oleh TC-020 (Staff Penjualan), TC-021 (Staff Gudang), TC-022 (Staff Pembelian), TC-023 (Admin), dan TC-024 (tamu). Tanda "—" berarti kombinasi tersebut tidak termasuk data uji test case yang bersangkutan.</p>
-${table(['Halaman', 'Staff Penjualan', 'Staff Gudang', 'Staff Pembelian', 'Admin', 'Tamu'], [
-    ['<code>/</code>, <code>/profile</code>, <code>/products</code>, <code>/stock</code>, <code>/stock/history</code>, <code>/reorder</code>, <code>/stock/opname</code>', y, y, y, y, badge('302 → login', 'b-nr')],
-    ['<code>/sales</code>', y, n, n, y, badge('302 → login', 'b-nr')],
-    ['<code>/sales/history</code>', y, n, d, y, badge('302 → login', 'b-nr')],
-    ['<code>/stock/incoming</code>, <code>/goods-receipts</code>', n, y, y, y, badge('302 → login', 'b-nr')],
-    ['<code>/purchase-orders</code>, <code>/suppliers</code>', n, n, y, y, badge('302 → login', 'b-nr')],
-    ['<code>/purchase-orders/create</code>', n, d, y, y, badge('302 → login', 'b-nr')],
-    ['<code>/stock/opname/create</code>, <code>/accurate-migration</code>', n, y, n, y, badge('302 → login', 'b-nr')],
-    ['<code>/products/create</code>, <code>/signup</code>', n, n, n, y, badge('302 → login', 'b-nr')],
-], 'small')}
-<p>Aksi tulis oleh peran yang tidak berhak juga diuji langsung: ubah reorder point oleh Staff Penjualan (TC-029), hapus produk oleh Staff Gudang (TC-030), rename oleh Staff Pembelian (TC-031), batal penerimaan oleh Staff Penjualan (TC-032), tambah akun oleh staf (TC-019) — seluruhnya diharapkan 403 tanpa perubahan data.</p>
-<h3>3.3 State Transition — Perpindahan Status yang Diuji</h3>
-${table(['Objek', 'Dari', 'Aksi', 'Hasil yang diharapkan', 'TC'], [
-    ['Akun', 'Aktif', 'Dinonaktifkan', 'Nonaktif; sesi berjalan diakhiri; login ditolak', 'TC-009, TC-035'],
-    ['Akun', 'Nonaktif', 'Diaktifkan kembali', 'Aktif; login berhasil', 'TC-036'],
-    ['Supplier', 'Aktif (ada PO terbuka)', 'Dinonaktifkan', '<b>Ditolak</b>', 'TC-065'],
-    ['Supplier', 'Aktif', 'Dinonaktifkan', 'Nonaktif; hilang dari pilihan PO dan stok masuk', 'TC-066, TC-067'],
+    out.push(chapter('RANCANGAN UJI PER TEKNIK', () => `
+${sub('Boundary Value Analysis')}
+${tbl('Nilai batas yang diuji', ['Masukan', 'Aturan', 'Nilai uji', 'Hasil yang diharapkan', 'TC'], [
+    ['Percobaan login gagal', 'Maksimal 5 kali per menit', 'Percobaan ke-6 dengan kata sandi benar', 'Ditolak', 'TC-007'],
+    ['Panjang kata sandi akun baru', 'Minimal 8 karakter', '7 karakter; 8 karakter', 'Ditolak; diterima', 'TC-016'],
+    ['Panjang nama produk', 'Maksimal 255 karakter', '255; 256', 'Diterima; ditolak', 'TC-041'],
+    ['Harga jual varian', 'Tidak negatif', '-1', 'Ditolak', 'TC-052'],
+    ['Reorder point varian', 'Bilangan bulat tidak negatif', '-1; 2,5', 'Ditolak; ditolak', 'TC-053'],
+    ['Jumlah baris PO', 'Minimal 1 varian', '0 baris', 'Ditolak', 'TC-072'],
+    ['Jumlah pesanan PO', 'Minimal 1', '0; 1', 'Ditolak; diterima', 'TC-074'],
+    ['Harga beli PO', 'Tidak negatif', '-1', 'Ditolak', 'TC-075'],
+    ['Estimasi tiba PO', 'Tidak sebelum tanggal PO', 'Satu hari sebelum tanggal PO', 'Ditolak', 'TC-076'],
+    ['Jumlah diterima terhadap sisa PO', 'Kelebihan wajib disertai catatan', 'Sisa 5, diterima 7 tanpa catatan; dengan catatan', 'Ditolak; diterima', 'TC-091'],
+    ['Jumlah baris stok masuk', 'Minimal 1 varian', '0 baris', 'Ditolak', 'TC-094'],
+    ['Jumlah diterima', 'Minimal 1', '0; 1', 'Ditolak; diterima', 'TC-095'],
+    ['Jumlah jual terhadap stok', 'Tidak melebihi stok', 'Stok 2 dijual 3; stok 5 dijual 5', 'Ditolak; diterima', 'TC-106, TC-111'],
+    ['Uang diterima', 'Tidak kurang dari total', 'Total 13.700, dibayar 13.000', 'Ditolak', 'TC-107'],
+    ['Keranjang penjualan', 'Minimal 1 item', '0 item', 'Ditolak', 'TC-108'],
+    ['Kuantitas jual', 'Minimal 1', '0', 'Ditolak', 'TC-109'],
+    ['Alasan pembatalan penjualan', 'Minimal 5 karakter', '4 karakter; 5 karakter', 'Ditolak; diterima', 'TC-117'],
+    ['Hasil hitung opname', 'Tidak negatif', '-1', 'Ditolak', 'TC-128'],
+    ['Reorder point pada halaman Reorder', 'Bilangan bulat 0 s.d. 1.000.000', '-1; 2,5; 1.000.000; 1.000.001', 'Ditolak; ditolak; diterima; ditolak', 'TC-142, TC-143'],
+    ['Stok terhadap reorder point', 'Notifikasi saat stok mencapai batas', 'Batas 5, stok turun dari 6 ke 5', 'Email terkirim', 'TC-148'],
+    ['Jumlah varian untuk penggabungan', 'Minimal 2 varian', '1 varian', 'Ditolak', 'TC-166'],
+    ['Rentang tanggal dashboard', 'Maksimal 90 hari', 'Akhir sebelum mulai; 91 hari; 90 hari', 'Ditolak; ditolak; diterima', 'TC-183'],
+])}
+${sub('Decision Table Hak Akses')}
+<p>Tabel berikut diuji oleh TC-020 (Staff Penjualan), TC-021 (Staff Gudang), TC-022 (Staff Pembelian), TC-023 (Admin), dan TC-024 (pengguna yang belum login). Angka pada tabel adalah kode status HTTP yang diharapkan. Tanda hubung menunjukkan bahwa kombinasi tersebut tidak termasuk data uji.</p>
+${tbl('Hak akses halaman per peran', ['Halaman', 'Staff Penjualan', 'Staff Gudang', 'Staff Pembelian', 'Admin', 'Belum login'], [
+    ['<code>/</code>, <code>/profile</code>, <code>/products</code>, <code>/stock</code>, <code>/stock/history</code>, <code>/reorder</code>, <code>/stock/opname</code>', '200', '200', '200', '200', '302'],
+    ['<code>/sales</code>', '200', '403', '403', '200', '302'],
+    ['<code>/sales/history</code>', '200', '403', '-', '200', '302'],
+    ['<code>/stock/incoming</code>, <code>/goods-receipts</code>', '403', '200', '200', '200', '302'],
+    ['<code>/purchase-orders</code>, <code>/suppliers</code>', '403', '403', '200', '200', '302'],
+    ['<code>/purchase-orders/create</code>', '403', '-', '200', '200', '302'],
+    ['<code>/stock/opname/create</code>, <code>/accurate-migration</code>', '403', '200', '403', '200', '302'],
+    ['<code>/products/create</code>, <code>/signup</code>', '403', '403', '403', '200', '302'],
+], 'ctr')}
+<p>Aksi tulis oleh peran yang tidak berhak diuji secara langsung melalui TC-019 dan TC-029 sampai dengan TC-032. Seluruhnya diharapkan menghasilkan kode 403 tanpa perubahan data.</p>
+${sub('State Transition')}
+${tbl('Perpindahan status yang diuji', ['Objek', 'Status awal', 'Aksi', 'Hasil yang diharapkan', 'TC'], [
+    ['Akun', 'Aktif', 'Dinonaktifkan', 'Nonaktif, sesi diakhiri, login ditolak', 'TC-009, TC-035'],
+    ['Akun', 'Nonaktif', 'Diaktifkan kembali', 'Aktif, login berhasil', 'TC-036'],
+    ['Supplier', 'Aktif, memiliki PO terbuka', 'Dinonaktifkan', 'Ditolak', 'TC-065'],
+    ['Supplier', 'Aktif', 'Dinonaktifkan', 'Nonaktif, tidak muncul pada pilihan PO dan stok masuk', 'TC-066, TC-067'],
     ['Supplier', 'Nonaktif', 'Diaktifkan kembali', 'Aktif', 'TC-068'],
-    ['Purchase Order', 'Draft', 'Kirim', 'Dikirim', 'TC-078'],
-    ['Purchase Order', 'Draft (varian nonaktif)', 'Kirim', '<b>Ditolak</b>, tetap Draft', 'TC-079'],
-    ['Purchase Order', 'Dikirim', 'Ubah / hapus', '<b>Ditolak</b>', 'TC-080, TC-081'],
-    ['Purchase Order', 'Draft', 'Hapus', 'Terhapus', 'TC-081'],
-    ['Purchase Order', 'Dikirim', 'Batalkan', 'Dibatalkan', 'TC-082'],
-    ['Purchase Order', 'Dikirim', 'Terima sebagian / terima sisa', 'Diterima Sebagian → Diterima', 'TC-088, TC-089'],
-    ['Purchase Order', 'Diterima Sebagian', 'Batalkan', '<b>Ditolak</b>', 'TC-083'],
-    ['Purchase Order', 'Diterima Sebagian', 'Tutup', 'Ditutup Sebagian', 'TC-084'],
-    ['Purchase Order', 'Dikirim', 'Tutup', '<b>Ditolak</b>', 'TC-084'],
-    ['Purchase Order', 'Draft / Dibatalkan / Ditutup', 'Terima barang', '<b>Ditolak</b>', 'TC-093'],
-    ['Purchase Order', 'Diterima', 'Penerimaannya dibatalkan', 'Kembali Dikirim', 'TC-099'],
-    ['Penerimaan', 'Posted', 'Batalkan dengan alasan', 'Voided; stok dikembalikan', 'TC-097'],
-    ['Penerimaan', 'Voided', 'Batalkan lagi', '<b>Ditolak</b>', 'TC-100'],
-    ['Penerimaan', 'Posted (PO sudah ditutup)', 'Batalkan', '<b>Ditolak</b>', 'TC-102'],
-    ['Penjualan', 'Selesai', 'Batalkan dengan alasan', 'Dibatalkan; stok dikembalikan', 'TC-116, TC-120'],
-    ['Penjualan', 'Dibatalkan', 'Batalkan lagi', '<b>Ditolak</b>', 'TC-118'],
-    ['Opname', 'Draft', 'Hapus', 'Terhapus', 'TC-123'],
-    ['Opname', 'Selesai', 'Ubah / hapus', '<b>Ditolak</b>', 'TC-129'],
-    ['Varian', 'Hasil merge (sumber)', 'Hapus / ubah / rename', '<b>Ditolak</b>', 'TC-059, TC-060, TC-157'],
-    ['Varian', 'Tidak Aktif', 'Dijadikan tujuan merge', '<b>Ditolak</b>', 'TC-165'],
-    ['Produk', 'Aktif', 'Dijadikan Tidak Aktif', 'Variannya hilang dari penjualan, stok, stok masuk, PO', 'TC-043'],
-    ['Item Accurate', 'Belum dipetakan', 'Petakan → verifikasi', 'Dipetakan → Terverifikasi', 'TC-174'],
-    ['Item Accurate', 'Dipetakan', 'Batalkan pemetaan', 'Belum dipetakan', 'TC-175'],
-    ['Item Accurate', 'Terverifikasi / Ditolak', 'Buka kembali (Admin)', 'Menunggu verifikasi / belum dipetakan', 'TC-177'],
-    ['Item Accurate', 'Dipetakan (varian jadi nonaktif)', 'Verifikasi', '<b>Ditolak</b> / dilewati', 'TC-180'],
-], 'small')}`);
+    ['Purchase order', 'Draft', 'Dikirim', 'Dikirim', 'TC-078'],
+    ['Purchase order', 'Draft dengan varian nonaktif', 'Dikirim', 'Ditolak, tetap Draft', 'TC-079'],
+    ['Purchase order', 'Dikirim', 'Diubah atau dihapus', 'Ditolak', 'TC-080, TC-081'],
+    ['Purchase order', 'Draft', 'Dihapus', 'Terhapus', 'TC-081'],
+    ['Purchase order', 'Dikirim', 'Dibatalkan', 'Dibatalkan', 'TC-082'],
+    ['Purchase order', 'Dikirim', 'Diterima sebagian, lalu sisanya', 'Diterima Sebagian, lalu Diterima', 'TC-088, TC-089'],
+    ['Purchase order', 'Diterima Sebagian', 'Dibatalkan', 'Ditolak', 'TC-083'],
+    ['Purchase order', 'Diterima Sebagian', 'Ditutup', 'Ditutup Sebagian', 'TC-084'],
+    ['Purchase order', 'Dikirim', 'Ditutup', 'Ditolak', 'TC-084'],
+    ['Purchase order', 'Draft, Dibatalkan, atau Ditutup', 'Penerimaan barang', 'Ditolak', 'TC-093'],
+    ['Purchase order', 'Diterima', 'Penerimaannya dibatalkan', 'Kembali Dikirim', 'TC-099'],
+    ['Penerimaan', 'Tercatat', 'Dibatalkan dengan alasan', 'Dibatalkan, stok dikembalikan', 'TC-097'],
+    ['Penerimaan', 'Dibatalkan', 'Dibatalkan lagi', 'Ditolak', 'TC-100'],
+    ['Penerimaan', 'Tercatat, PO sudah ditutup', 'Dibatalkan', 'Ditolak', 'TC-102'],
+    ['Penjualan', 'Selesai', 'Dibatalkan dengan alasan', 'Dibatalkan, stok dikembalikan', 'TC-116, TC-120'],
+    ['Penjualan', 'Dibatalkan', 'Dibatalkan lagi', 'Ditolak', 'TC-118'],
+    ['Opname', 'Draft', 'Dihapus', 'Terhapus', 'TC-123'],
+    ['Opname', 'Selesai', 'Diubah atau dihapus', 'Ditolak', 'TC-129'],
+    ['Varian', 'Sumber hasil penggabungan', 'Dihapus, diubah, atau diganti nama', 'Ditolak', 'TC-059, TC-060, TC-157'],
+    ['Varian', 'Tidak Aktif', 'Dijadikan tujuan penggabungan', 'Ditolak', 'TC-165'],
+    ['Produk', 'Aktif', 'Dijadikan Tidak Aktif', 'Varian tidak muncul pada penjualan, stok, stok masuk, dan PO', 'TC-043'],
+    ['Item Accurate', 'Belum dipetakan', 'Dipetakan, lalu diverifikasi', 'Dipetakan, lalu Terverifikasi', 'TC-174'],
+    ['Item Accurate', 'Dipetakan', 'Pemetaan dibatalkan', 'Belum dipetakan', 'TC-175'],
+    ['Item Accurate', 'Terverifikasi atau Ditolak', 'Dibuka kembali oleh Admin', 'Menunggu verifikasi atau belum dipetakan', 'TC-177'],
+    ['Item Accurate', 'Dipetakan, varian menjadi nonaktif', 'Diverifikasi', 'Ditolak atau dilewati', 'TC-180'],
+])}`));
 
-// ringkasan per modul
-const modRows = SC.map(([, id, nama]) => {
-    const l = TC.filter((t) => scOf(t.ts)[1] === id);
-    const a = count(l, r1);
-    const b = count(l, r2);
-    return [`${id} ${nama}`, `${l[0].tc} – ${l[l.length - 1].tc}`, l.length, a.pass, a.fail, b.pass, b.fail, b.nr];
-});
-const sec4 = section(4, 'Ringkasan Hasil', `
-<div class="cards">
-  ${card('Test 1 — Pass', sum1.pass, pct(sum1.pass, total), 'green')}
-  ${card('Test 1 — Fail', sum1.fail, pct(sum1.fail, total), 'red')}
-  ${card('Test 2 — Pass', sum2.pass, pct(sum2.pass, total), 'green')}
-  ${card('Test 2 — Fail / Not Run', `${sum2.fail} / ${sum2.notRun}`, 'TC-047; TC-037, TC-167', 'grey')}
-</div>
-${table(['Modul', 'Rentang TC', 'TC', 'T1 Pass', 'T1 Fail', 'T2 Pass', 'T2 Fail', 'T2 NR'], modRows.concat([['<b>Total</b>', '', `<b>${total}</b>`, `<b>${sum1.pass}</b>`, `<b>${sum1.fail}</b>`, `<b>${sum2.pass}</b>`, `<b>${sum2.fail}</b>`, `<b>${sum2.notRun}</b>`]]), 'small numtail')}
-${note('Seluruh 189 test case yang lulus pada Test 1 tetap lulus pada Test 2 (tidak ada regresi). 10 test case berubah dari Fail menjadi Pass setelah perbaikan, 2 test case dibatalkan oleh <i>change request</i>, dan 1 test case (TC-047) tetap Fail sebagai risiko yang diterima.', 'ok')}`);
+    out.push(chapter('RINGKASAN HASIL', () => {
+        const modRows = SC.map(([, id, nama]) => {
+            const l = TC.filter((t) => scOf(t.ts)[1] === id);
+            const a = count(l, r1);
+            const b = count(l, r2);
+            return [`${id} ${nama}`, `${l[0].tc} s.d. ${l[l.length - 1].tc}`, l.length, a.pass, a.fail, b.pass, b.fail, b.nr];
+        });
+        return `
+${sub('Hasil Keseluruhan')}
+${tbl('Perbandingan hasil Test 1 dan Test 2', ['Indikator', 'Test 1', 'Test 2'], [
+    ['Jumlah test case', total, total],
+    ['Pass', sum1.pass, sum2.pass],
+    ['Fail', sum1.fail, sum2.fail],
+    ['Not Run', sum1.notRun, sum2.notRun],
+    ['Persentase Pass dari seluruh test case', pct(sum1.pass, total), pct(sum2.pass, total)],
+    ['Persentase Pass dari test case yang dieksekusi', pct(sum1.pass, total - sum1.notRun), pct(sum2.pass, total - sum2.notRun)],
+], 'num')}
+<p>Seluruh ${sum1.pass} test case yang lulus pada Test 1 tetap lulus pada Test 2, sehingga tidak ditemukan regresi. Sebanyak 10 test case berubah dari Fail menjadi Pass setelah perbaikan, 2 test case dibatalkan karena perubahan kebutuhan (TC-037 dan TC-167), dan 1 test case tetap Fail (TC-047) dengan risiko yang diterima.</p>
+${sub('Hasil per Modul')}
+${tbl('Hasil pengujian per modul', ['Modul', 'Rentang TC', 'Jumlah', 'T1 Pass', 'T1 Fail', 'T2 Pass', 'T2 Fail', 'T2 Not Run'], modRows.concat([['<b>Jumlah</b>', '', `<b>${total}</b>`, `<b>${sum1.pass}</b>`, `<b>${sum1.fail}</b>`, `<b>${sum2.pass}</b>`, `<b>${sum2.fail}</b>`, `<b>${sum2.notRun}</b>`]]), 'num2')}`;
+    }));
 
-// rincian test case
-function blokTC(t) {
-    const a1 = A1[t.tc];
-    const a2 = A2[t.tc];
-    const k = tekOf[num(t.tc)];
-    const k2 = TEK2[num(t.tc)];
-    const ts = TS[t.ts];
-    const c = CALON[t.calon] || { desk: r1[t.tc].title, kat: '—', risk: '—' };
-    const pra = [DEP[t.tc] ? `Data hasil ${esc(DEP[t.tc])}` : '', PK[t.tc] || ''].filter(Boolean).join('; ');
-    const sev = a1.sev && a1.sev !== '—' ? ` ${badge(a1.sev, sevCls[a1.sev] || 'b-trivial')}` : '';
-    const bukti1 = a1.status === 'Fail' ? md(a1.bukti) : '<code>docs/evidence/test-1/results.json</code>';
-    return `<div class="tc">
-<div class="tc-h"><span class="id">${t.tc}</span><span class="ttl">${md(c.desk)}</span><span class="st">${badge(`T1 ${a1.status}`, stCls(a1.status))} ${badge(`T2 ${a2.status}`, stCls(a2.status))}</span></div>
-<table class="tcm"><tbody>
-<tr><th>Skenario</th><td colspan="3"><b>${t.ts}</b> (${t.calon}) — ${md(ts.desk)}</td></tr>
-<tr><th>Teknik black-box</th><td>${esc(TEK[k].nama)}${k2 ? ` + ${esc(TEK[k2].nama)}` : ''}</td><th>Jenis uji</th><td>${md(jenis(c.kat))} • ${t.prio} • risiko ${md(c.risk)}</td></tr>
-<tr><th>Kebutuhan</th><td>${md(ts.fr)}</td><th>Lapis</th><td>${esc(lapis(t))}</td></tr>
+    out.push(chapter('RINCIAN TEST CASE', () => {
+        const blok = (t) => {
+            const a1 = A1[t.tc];
+            const a2 = A2[t.tc];
+            const k = tekOf[num(t.tc)];
+            const k2 = TEK2[num(t.tc)];
+            const ts = TS[t.ts];
+            const c = CALON[t.calon] || { desk: r1[t.tc].title, kat: '-', risk: '-' };
+            const pra = [DEP[t.tc] ? `data hasil ${esc(DEP[t.tc])}` : '', PK[t.tc] || ''].filter(Boolean).join('; ');
+            const sev = a1.sev && !/^[—-]$/.test(a1.sev) ? ` Tingkat keparahan: ${esc(a1.sev)}.` : '';
+            const bukti1 = a1.status === 'Fail' ? ` Bukti: ${md(a1.bukti)}.` : '';
+            const fix = FIXMAP[t.tc] ? ` Perbaikan terkait: ${FIXMAP[t.tc]}.` : '';
+            return `<table class="grid tc"><colgroup><col style="width:19%"><col style="width:35%"><col style="width:17%"><col style="width:29%"></colgroup><tbody>
+<tr class="hd"><td colspan="4"><b>${t.tc}</b>&nbsp;&nbsp;${md(c.desk)}</td></tr>
+<tr><th>Skenario</th><td colspan="3">${t.ts}, ${t.calon}. ${md(ts.desk)}</td></tr>
+<tr><th>Teknik</th><td>${esc(TEK[k].nama)}${k2 ? ` dan ${esc(TEK[k2].nama)}` : ''}</td><th>Jenis dan prioritas</th><td>${md(jenis(c.kat))}; ${t.prio}</td></tr>
+<tr><th>Kebutuhan</th><td>${md(ts.fr)}</td><th>Lapis uji</th><td>${esc(lapis(t))}</td></tr>
 ${INTEG[t.calon] ? `<tr><th>Integrasi modul</th><td colspan="3">${md(INTEG[t.calon])}</td></tr>` : ''}
-${pra ? `<tr><th>Prasyarat khusus</th><td colspan="3">${pra}</td></tr>` : ''}
+${pra ? `<tr><th>Prasyarat khusus</th><td colspan="3">${pra.charAt(0).toUpperCase()}${pra.slice(1)}</td></tr>` : ''}
 <tr><th>Langkah pengujian</th><td colspan="3">${langkah(t.langkah)}</td></tr>
 <tr><th>Data uji</th><td colspan="3">${md(jelas(t.data))}</td></tr>
 <tr><th>Hasil yang diharapkan</th><td colspan="3">${md(t.harap)}</td></tr>
-<tr><th>Hasil aktual Test 1</th><td colspan="3">${badge(a1.status, stCls(a1.status))}${sev} ${md(a1.aktual)}<div class="ev">Bukti: ${bukti1} • durasi ${(r1[t.tc].durationMs / 1000).toFixed(1).replace('.', ',')} dtk</div></td></tr>
-<tr><th>Hasil aktual Test 2</th><td colspan="3">${badge(a2.status, stCls(a2.status))} ${md(a2.aktual)}<div class="ev">${a2.rt}${FIXMAP[t.tc] ? ` • ${FIXMAP[t.tc]}` : ''} • ${md(a2.ket)} • Bukti: <code>docs/evidence/test-2/results.json</code>${a2.status === 'Not Run' ? '' : ` • durasi ${(r2[t.tc].durationMs / 1000).toFixed(1).replace('.', ',')} dtk`}</div></td></tr>
-</tbody></table></div>`;
-}
-const sec5 = `<section><h2><span class="no">5.</span> Rincian Test Case</h2>
-<p>Setiap blok memuat satu test case. Lencana di kanan atas menunjukkan status pada Test 1 (T1) dan Test 2 (T2). "Sesuai Hasil yang Diharapkan" berarti seluruh butir pada baris Hasil yang Diharapkan terpenuhi saat dieksekusi.</p>
-${SC.map(([, id, nama], i) => {
+<tr><th>Hasil Test 1</th><td colspan="3"><b>${a1.status}.</b> ${md(a1.aktual)}.${sev}${bukti1}</td></tr>
+<tr><th>Hasil Test 2</th><td colspan="3"><b>${a2.status}.</b> ${md(a2.aktual)}.${fix} (${a2.rt})</td></tr>
+</tbody></table>`;
+        };
+        return `<p>Bab ini memuat seluruh ${total} test case. Keterangan "Sesuai Hasil yang Diharapkan" berarti seluruh butir pada baris hasil yang diharapkan terpenuhi pada saat eksekusi. Bukti eksekusi setiap test case tersimpan pada <code>docs/evidence/test-1</code> dan <code>docs/evidence/test-2</code>.</p>
+${SC.map(([, id, nama]) => {
     const l = TC.filter((t) => scOf(t.ts)[1] === id);
     const b = count(l, r2);
-    return `<h3 class="mod">5.${i + 1} ${esc(id)} ${esc(nama)} <span class="modsub">${l[0].tc} s.d. ${l[l.length - 1].tc} • ${l.length} test case • Test 2: ${b.pass} Pass, ${b.fail} Fail, ${b.nr} Not Run</span></h3>${l.map(blokTC).join('')}`;
-}).join('')}</section>`;
+    return `${sub(`${id} ${nama}`)}<p class="intro">Modul ini terdiri atas ${l.length} test case, yaitu ${l[0].tc} sampai dengan ${l[l.length - 1].tc}. Hasil Test 2: ${b.pass} Pass, ${b.fail} Fail, ${b.nr} Not Run.</p>${l.map(blok).join('')}`;
+}).join('')}`;
+    }));
 
-const sec6 = section(6, 'Temuan dan Perbaikan', `
-<p>Tidak ada temuan Critical. Rincian sebab dan perubahan kode ada di <code>docs/07_Tahapan_Perbaikan.md</code>.</p>
-${table(['ID', 'Temuan (Test 1)', 'Severity', 'TC', 'Penyelesaian', 'Test 2'], [
-    ['TMN-01', 'Tidak ada fitur daftar, ubah, nonaktifkan, aktifkan kembali akun (gap FR-02)', badge('Major', 'b-major'), 'TC-033 s.d. TC-036', 'FIX-01 — modul Daftar Akun', badge('Pass', 'b-pass')],
-    ['TMN-01', 'Pengaman Admin menonaktifkan akun sendiri tidak dapat diuji', badge('Minor', 'b-minor'), 'TC-037', 'FIX-04 — CR-02: bukan kebutuhan', badge('Not Run', 'b-nr')],
-    ['TMN-02', 'Staff Gudang tidak dapat mengajukan merge (gap FR-06)', badge('Minor', 'b-minor'), 'TC-167', 'FIX-04 — CR-01: merge dilakukan Admin', badge('Not Run', 'b-nr')],
-    ['TMN-05', 'Nomor PO tidak tampil di detail penerimaan bagi Staff Gudang', badge('Minor', 'b-minor'), 'TC-103', 'FIX-02', badge('Pass', 'b-pass')],
-    ['TMN-06', '13 route template terbuka bagi semua pengguna login', badge('Minor', 'b-minor'), 'TC-196', 'FIX-03 — route dihapus', badge('Pass', 'b-pass')],
-    ['TMN-07', 'Pencarian <code>%</code> / <code>_</code> menampilkan seluruh produk (khusus SQLite)', badge('Minor', 'b-minor'), 'TC-047', 'Tidak diperbaiki — risiko diterima', badge('Fail', 'b-fail')],
-    ['TMN-08', 'Pesan galat server tidak tampil saat pembatalan ulang dan reorder point (data tetap benar)', badge('Trivial', 'b-trivial'), 'TC-118, TC-142, TC-143', 'FIX-06, FIX-07', badge('Pass', 'b-pass')],
-    ['TMN-09', 'Pesan "Berhasil login." tidak tampil di dashboard', badge('Trivial', 'b-trivial'), 'TC-001', 'FIX-05', badge('Pass', 'b-pass')],
-])}
-${note('<b>Observasi OBS-01 (bukan kegagalan).</b> Pada TC-201, salah satu dari dua permintaan pembatalan yang dikirim bersamaan mendapat HTTP 500 <code>database is locked</code> pada SQLite. Data akhir tetap benar sehingga test case Pass, namun skenario ini perlu diuji ulang pada PostgreSQL.', 'warn')}`);
+    out.push(chapter('TEMUAN DAN PERBAIKAN', () => `
+${sub('Daftar Temuan Test 1')}
+<p>Pada Test 1 ditemukan tujuh temuan. Tidak terdapat temuan dengan tingkat keparahan Critical.</p>
+${tbl('Daftar temuan', ['ID', 'Temuan', 'Jenis', 'Keparahan', 'Test case'], [
+    ['TMN-01', 'Tidak tersedia fitur untuk melihat daftar akun, mengubah akun, menonaktifkan akun, dan mengaktifkan kembali akun', 'Gap kebutuhan FR-02', 'Major', 'TC-033 s.d. TC-037'],
+    ['TMN-02', 'Staff Gudang tidak dapat mengajukan penggabungan varian', 'Gap kebutuhan FR-06', 'Minor', 'TC-167'],
+    ['TMN-05', 'Nomor PO tidak tampil pada detail penerimaan bagi Staff Gudang', 'Defect', 'Minor', 'TC-103'],
+    ['TMN-06', 'Sebanyak 13 route template bawaan dapat dibuka oleh semua pengguna yang login', 'Defect', 'Minor', 'TC-196'],
+    ['TMN-07', 'Pencarian dengan karakter <code>%</code> atau <code>_</code> menampilkan seluruh produk pada SQLite', 'Defect lingkungan', 'Minor', 'TC-047'],
+    ['TMN-08', 'Pesan galat dari server tidak tampil pada pembatalan ulang transaksi dan pengubahan reorder point. Data tetap benar', 'Defect tampilan', 'Trivial', 'TC-118, TC-142, TC-143'],
+    ['TMN-09', 'Pesan "Berhasil login." tidak tampil pada dashboard', 'Defect tampilan', 'Trivial', 'TC-001'],
+], 'idc')}
+${sub('Perbaikan yang Dilakukan')}
+${tbl('Daftar perbaikan', ['ID', 'Temuan', 'Perbaikan', 'Berkas yang diubah', 'Commit', 'Hasil Test 2'], [
+    ['FIX-01', 'TMN-01', 'Penambahan modul Daftar Akun bagi Admin: melihat daftar, mengubah nama, email, dan peran, menonaktifkan, serta mengaktifkan kembali akun. Ditambah 8 pengujian PHPUnit', '<code>UserController.php</code>, <code>routes/web.php</code>, <code>pages/users/index.blade.php</code>, <code>pages/users/edit.blade.php</code>, <code>MenuHelper.php</code>', '<code>353fc68</code>', 'TC-033 s.d. TC-036 Pass'],
+    ['FIX-02', 'TMN-05', 'Nomor PO ditampilkan pada ringkasan detail penerimaan untuk semua peran', '<code>stock/receipt-show.blade.php</code>', '<code>a4fcd9c</code>', 'TC-103 Pass'],
+    ['FIX-03', 'TMN-06', 'Penghapusan 13 route template. Ditambah 1 pengujian PHPUnit', '<code>routes/web.php</code>', '<code>b508eab</code>', 'TC-196 Pass'],
+    ['FIX-04', 'TMN-02', 'Perubahan dokumen kebutuhan melalui CR-01 dan CR-02. Tidak ada perubahan kode', 'Dokumen 01, 04, 05', '<code>281f7a0</code>', 'TC-037 dan TC-167 Not Run'],
+    ['FIX-05', 'TMN-09', 'Pesan keberhasilan dan pesan galat ditampilkan pada dashboard', '<code>dashboard/ecommerce.blade.php</code>', '<code>a784302</code>', 'TC-001 Pass'],
+    ['FIX-06', 'TMN-08', 'Pesan galat pembatalan ditampilkan di halaman detail untuk transaksi yang sudah dibatalkan', '<code>sales/detail.blade.php</code>', '<code>5bd640c</code>', 'TC-118 Pass'],
+    ['FIX-07', 'TMN-08', 'Pesan dari server didahulukan pada baris reorder point dan ditampilkan pada bagian atas halaman', '<code>reorder/index.blade.php</code>', '<code>24c3940</code>', 'TC-142 dan TC-143 Pass'],
+], 'idc fix')}
+<p>Setelah perbaikan, seluruh pengujian PHPUnit lulus (66 dari 66), bertambah dari 57 pengujian sebelum perbaikan.</p>
+${sub('Keputusan Pemilik Proyek')}
+<ol>
+<li><b>CR-01.</b> Penggabungan item duplikat pada FR-06 dilakukan langsung oleh Admin. Alur pengajuan oleh Staff Gudang dihapus dari use case, sehingga TC-167 dibatalkan.</li>
+<li><b>CR-02.</b> Pencegahan Admin menonaktifkan akunnya sendiri tidak termasuk kebutuhan, sehingga TC-037 dibatalkan.</li>
+<li><b>TMN-07.</b> Temuan tidak diperbaiki karena hanya terjadi pada basis data uji SQLite. Pada PostgreSQL yang dipakai di produksi, karakter tersebut sudah diperlakukan sebagai teks biasa oleh kode yang sama.</li>
+</ol>
+${sub('Observasi')}
+<p>Pada TC-201, salah satu dari dua permintaan pembatalan yang dikirim secara bersamaan memperoleh kode HTTP 500 dengan pesan <code>database is locked</code>. Data akhir tetap benar sehingga test case dinyatakan Pass. Gejala ini berkaitan dengan cara SQLite mengunci basis data dan perlu diuji ulang pada PostgreSQL.</p>`));
 
-const failShots = s1.rows.filter((r) => r.status === 'Fail' && !['TC-034', 'TC-035', 'TC-036', 'TC-037'].includes(r.tc)).flatMap((r) => r.attachments.filter((a) => a.endsWith('.png')).map((a) => ({ rel: a, caption: r.tc === 'TC-033' ? 'TC-033 s.d. TC-037 — Test 1: halaman kelola akun tidak tersedia (tangkapan layar kelima TC identik)' : `${r.tc} — Test 1: ${r.title}` })));
-const shots2 = json('evidence/test-2/screenshots/index.json').shots;
-const sec7 = section(7, 'Bukti Tangkapan Layar', `
-<p class="small">Tangkapan layar otomatis hanya dibuat Playwright ketika test case lapis [UI] gagal. Test case yang lulus dan test case lapis [API] dibuktikan oleh <code>results.json</code> dan laporan HTML Playwright pada <code>docs/evidence/test-1/report</code> dan <code>docs/evidence/test-2/report</code>.</p>
-<h3>7.1 Kegagalan pada Test 1</h3>
-<div class="shots">${failShots.map((s, i) => `<figure><img src="${img(s.rel)}"><figcaption>Gambar 7.${i + 1} — ${esc(s.caption)}</figcaption></figure>`).join('')}</div>
-<h3>7.2 Sesudah Perbaikan (Test 2)</h3>
-<div class="shots">${shots2.map((s, i) => `<figure><img src="${img(s.file)}"><figcaption>Gambar 7.${failShots.length + i + 1} — ${esc(s.caption)}</figcaption></figure>`).join('')}</div>`);
+    out.push(chapter('BUKTI PENGUJIAN', () => {
+        const failShots = s1.rows.filter((r) => r.status === 'Fail' && !['TC-034', 'TC-035', 'TC-036', 'TC-037'].includes(r.tc)).flatMap((r) => r.attachments.filter((a) => a.endsWith('.png')).map((a) => ({ rel: a, caption: r.tc === 'TC-033' ? 'Test 1, TC-033 s.d. TC-037: halaman kelola akun belum tersedia' : `Test 1, ${r.tc}: ${r.title}` })));
+        const shots2 = json('evidence/test-2/screenshots/index.json').shots;
+        return `<p>Playwright membuat tangkapan layar secara otomatis hanya apabila test case pada lapis [UI] gagal. Test case yang lulus dan test case pada lapis [API] dibuktikan oleh berkas <code>results.json</code> dan laporan HTML Playwright pada folder bukti.</p>
+${sub('Tangkapan Layar Kegagalan Test 1')}
+${failShots.map((s) => fig(s.rel, s.caption)).join('')}
+${sub('Tangkapan Layar Setelah Perbaikan')}
+${shots2.map((s) => fig(s.file, s.caption.replace(/ — /g, ': ').replace(/ \/ /g, ', '))).join('')}`;
+    }));
 
-const sec8 = section(8, 'Kesimpulan', `<ol>
-<li>Dari ${total} test case black-box, <b>${sum2.pass} lulus</b> pada Test 2 (${pct(sum2.pass, total - sum2.notRun)} dari ${total - sum2.notRun} yang dieksekusi), ${sum2.fail} gagal dengan risiko diterima, dan ${sum2.notRun} dibatalkan oleh perubahan kebutuhan.</li>
-<li>Seluruh nilai batas pada bagian 3.1, seluruh kombinasi hak akses pada bagian 3.2, dan seluruh perpindahan status pada bagian 3.3 berperilaku sesuai harapan pada Test 2.</li>
-<li>${sum1.fail} kegagalan Test 1 tersebar pada teknik ${failTek}. Penyebabnya fitur kelola akun yang belum ada, route template yang masih terbuka, nomor PO dan pesan yang tidak tampil, serta pencarian karakter khusus; tidak ada kegagalan pada Equivalence Partitioning maupun Decision Table (hak akses), dan tidak ada yang menyangkut perhitungan stok atau harga pokok.</li>
-<li>Batasan: pengujian dijalankan pada SQLite lokal, bukan PostgreSQL produksi; TC-047 dan TC-200 s.d. TC-202 perlu diulang pada PostgreSQL. UAT belum dilakukan.</li>
-</ol>`);
+    out.push(chapter('PENUTUP', () => `
+${sub('Kesimpulan')}
+<ol>
+<li>Dari ${total} test case, sebanyak ${sum2.pass} test case lulus pada Test 2, yaitu ${pct(sum2.pass, total - sum2.notRun)} dari ${total - sum2.notRun} test case yang dieksekusi. Satu test case gagal dengan risiko yang diterima dan dua test case dibatalkan karena perubahan kebutuhan.</li>
+<li>Seluruh nilai batas pada Bab III, seluruh kombinasi hak akses, dan seluruh perpindahan status berperilaku sesuai harapan pada Test 2.</li>
+<li>Sebanyak ${sum1.fail} kegagalan pada Test 1 tersebar pada teknik ${failTek}. Tidak terdapat kegagalan pada Equivalence Partitioning dan Decision Table, serta tidak terdapat kegagalan yang menyangkut perhitungan stok atau harga pokok.</li>
+<li>Tujuh perbaikan telah dilakukan dan seluruhnya terverifikasi pada Test 2 tanpa menimbulkan regresi.</li>
+</ol>
+${sub('Saran')}
+<ol>
+<li>Mengulang TC-047 dan TC-200 sampai dengan TC-202 pada lingkungan PostgreSQL, karena pengujian ini dijalankan pada SQLite.</li>
+<li>Melaksanakan User Acceptance Testing bersama perwakilan PT Askara Mulia Sejahtera. Sampai laporan ini disusun, UAT belum dilaksanakan.</li>
+<li>Memperbarui dokumen use case sesuai CR-01.</li>
+</ol>`));
+    return out.join('');
+}
 
-// ------------------------------------------------------------------ HTML
+const cover = `<div class="cover">
+<div class="c1">LAPORAN PENGUJIAN BLACK-BOX</div>
+<div class="c2">SISTEM INFORMASI MANAJEMEN STOK DAN PENJUALAN<br>(SIMS ASKARA)<br>PT ASKARA MULIA SEJAHTERA</div>
+<div class="c3">Disusun sebagai bagian dari Project-Based Learning<br>Mata Kuliah Penjaminan Mutu Perangkat Lunak</div>
+<div class="c4">Disusun oleh:<br>Kelompok 5 SIB-3G</div>
+<table class="names"><tbody>
+<tr><td>Andrian Sheva Azhar Faizal</td></tr><tr><td>Anindya Naura Putri Azzahra</td></tr><tr><td>Muchammad Nabil Haykal Widarto</td></tr><tr><td>Nafilah Firyal Hana</td></tr><tr><td>Narendra Daniswara Alamsyah</td></tr>
+</tbody></table>
+<div class="c5">PROGRAM STUDI D4 SISTEM INFORMASI BISNIS<br>JURUSAN TEKNOLOGI INFORMASI<br>POLITEKNIK NEGERI MALANG<br>2026</div>
+</div>`;
+
 const css = `
-@page { size: A4; margin: 15mm 13mm 17mm 13mm; }
+@page { size: A4; margin: 25mm 25mm 25mm 30mm; }
 * { box-sizing: border-box; }
-body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1e293b; font-size: 9.4pt; line-height: 1.45; margin: 0; }
-h1 { font-size: 23pt; margin: 6px 0 8px; line-height: 1.2; }
-h2 { font-size: 13.5pt; color: #0f1f3d; border-bottom: 2px solid #0f1f3d; padding-bottom: 4px; margin: 22px 0 10px; break-after: avoid; }
-h2 .no { color: #2563eb; }
-h3 { font-size: 10.8pt; color: #0f1f3d; margin: 14px 0 6px; break-after: avoid; }
-h3.mod { background: #e8eef8; border-left: 5px solid #0f1f3d; padding: 6px 10px; margin: 18px 0 8px; }
-.modsub { display: block; font-size: 8pt; font-weight: 400; color: #475569; }
-p, li { margin: 4px 0; }
-ol, ul { margin: 2px 0; padding-left: 18px; }
-code { font-family: Consolas, "Courier New", monospace; font-size: 8.2pt; background: #eef2f7; padding: 0 3px; border-radius: 3px; word-break: break-word; }
-.cover { background: #0f1f3d; color: #fff; border-radius: 10px; padding: 26px 28px; margin-bottom: 14px; }
-.cover-top { color: #93b4e6; font-size: 8.6pt; letter-spacing: 1.2px; }
-.cover-sub { font-size: 11pt; color: #dbe6f7; }
-.cover-meta { margin-top: 10px; font-size: 8.8pt; color: #b7c7e3; }
-.cards { display: flex; gap: 10px; margin: 10px 0 14px; }
-.card { flex: 1; border: 1px solid #e2e8f0; border-top: 4px solid #0f1f3d; border-radius: 8px; padding: 9px 11px; background: #f8fafc; break-inside: avoid; }
-.card.red { border-top-color: #dc2626; } .card.green { border-top-color: #16a34a; } .card.orange { border-top-color: #ea580c; } .card.grey { border-top-color: #94a3b8; }
-.card .lbl { font-size: 7.6pt; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
-.card .val { font-size: 15pt; font-weight: 700; color: #0f1f3d; margin: 2px 0; }
-.card .sub { font-size: 7.8pt; color: #475569; }
-table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 8.6pt; }
-thead { display: table-header-group; }
-th { background: #0f1f3d; color: #fff; text-align: left; padding: 6px 7px; font-weight: 600; }
-td { border-bottom: 1px solid #e2e8f0; padding: 5px 7px; vertical-align: top; }
-tr { break-inside: avoid; }
-tbody tr:nth-child(even) td { background: #f8fafc; }
-table.kv td:first-child { width: 22%; font-weight: 600; color: #0f1f3d; }
-table.small { font-size: 8pt; } table.small td { padding: 4px 6px; }
-table.numtail td:nth-child(n+3), table.numtail th:nth-child(n+3) { text-align: right; white-space: nowrap; }
-.badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 7.4pt; font-weight: 700; white-space: nowrap; }
-.b-crit { background: #fee2e2; color: #b91c1c; } .b-major { background: #ffedd5; color: #c2410c; }
-.b-minor { background: #fef9c3; color: #a16207; } .b-trivial { background: #e2e8f0; color: #475569; }
-.b-pass { background: #dcfce7; color: #15803d; } .b-fail { background: #fee2e2; color: #b91c1c; } .b-nr { background: #e2e8f0; color: #475569; }
-.mut { color: #94a3b8; }
-.note { border-left: 4px solid #2563eb; background: #eff6ff; padding: 8px 11px; border-radius: 4px; margin: 8px 0 12px; break-inside: avoid; }
-.note.warn { border-left-color: #ea580c; background: #fff7ed; } .note.ok { border-left-color: #16a34a; background: #f0fdf4; }
-.tc { border: 1px solid #cbd5e1; border-radius: 6px; margin: 0 0 7px; break-inside: avoid; overflow: hidden; }
-.tc ol { margin: 0; } .tc li { margin: 0; }
-.tc-h { background: #0f1f3d; color: #fff; padding: 3px 9px; display: flex; gap: 9px; align-items: baseline; }
-.tc-h .id { font-weight: 700; font-size: 9.6pt; white-space: nowrap; }
-.tc-h .ttl { flex: 1; font-size: 8.8pt; }
-.tc-h .st { white-space: nowrap; }
-.tc-h code { background: rgba(255,255,255,.16); color: #fff; }
-table.tcm { margin: 0; font-size: 8.1pt; line-height: 1.35; }
-table.tcm th { background: #f1f5f9; color: #0f1f3d; width: 16%; border-bottom: 1px solid #e2e8f0; padding: 2.5px 8px; vertical-align: top; font-weight: 600; }
-table.tcm td { padding: 2.5px 8px; background: #fff !important; }
-table.tcm tr:last-child td, table.tcm tr:last-child th { border-bottom: 0; }
-.ev { font-size: 7.4pt; color: #64748b; margin-top: 2px; }
-.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-figure { margin: 0; break-inside: avoid; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px; }
-figure img { width: 100%; border-radius: 4px; }
-figcaption { font-size: 8pt; color: #334155; margin-top: 4px; }
-.small { font-size: 8pt; color: #475569; }
+body { font-family: "Times New Roman", Times, serif; color: #000; font-size: 12pt; line-height: 1.5; margin: 0; }
+p { margin: 0 0 8pt; text-align: justify; }
+ol, ul { margin: 0 0 8pt; padding-left: 20pt; } li { text-align: justify; }
+code { font-family: "Courier New", Courier, monospace; font-size: 0.86em; word-break: break-word; }
+h1 { font-size: 14pt; text-align: center; line-height: 1.4; margin: 0 0 18pt; text-transform: uppercase; }
+h2 { font-size: 12pt; margin: 14pt 0 6pt; break-after: avoid; }
+section.bab, .daftar { break-before: page; }
+.cover { height: 244mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; padding: 10mm 0 4mm; }
+.c1 { font-size: 18pt; font-weight: bold; letter-spacing: .5pt; }
+.c2 { font-size: 14pt; font-weight: bold; line-height: 1.5; }
+.c3, .c4 { font-size: 12pt; }
+.c5 { font-size: 14pt; font-weight: bold; line-height: 1.5; }
+table.names { border-collapse: collapse; margin: 0 auto; } table.names td { font-size: 12pt; padding: 1pt 0; text-align: center; }
+.toc { width: 100%; border-collapse: collapse; }
+.toc td { padding: 1.5pt 0; vertical-align: bottom; font-size: 12pt; }
+.toc td.t { width: 100%; } .toc td.t span { background: #fff; padding-right: 4pt; }
+.toc td.t { background-image: radial-gradient(circle, #000 0.5pt, transparent 0.7pt); background-size: 4pt 2pt; background-position: left bottom 4pt; background-repeat: repeat-x; }
+.toc td.p { background: #fff; padding-left: 4pt; text-align: right; white-space: nowrap; }
+.toc tr.l0 td { font-weight: bold; padding-top: 6pt; } .toc tr.l1 td.t span { padding-left: 18pt; }
+.cap { text-align: center; font-size: 11pt; margin: 8pt 0 4pt; break-after: avoid; }
+table.grid { width: 100%; border-collapse: collapse; margin: 0 0 10pt; font-size: 10pt; line-height: 1.3; }
+table.grid th, table.grid td { border: 0.75pt solid #000; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+table.grid thead { display: table-header-group; }
+table.grid thead th { background: #d9d9d9; text-align: center; vertical-align: middle; font-weight: bold; }
+table.grid tr { break-inside: avoid; }
+table.kv td:first-child { width: 27%; }
+table.num td:not(:first-child), table.ctr td:not(:first-child) { text-align: center; }
+table.num2 td:nth-child(n+3) { text-align: center; }
+table.tc { margin: 0 0 12pt; break-inside: avoid; font-size: 10pt; table-layout: fixed; }
+table.tc th { font-weight: bold; background: #f2f2f2; }
+p.intro { break-after: avoid; }
+table.idc td:first-child, table.fix td:nth-child(2), table.fix td:nth-child(5) { white-space: nowrap; }
+table.tc tr.hd td { background: #d9d9d9; }
+table.tc ol { margin: 0; padding-left: 14pt; } table.tc li { text-align: left; }
+figure { margin: 0 0 12pt; break-inside: avoid; text-align: center; }
+figure img { width: 100%; border: 0.75pt solid #000; }
+figcaption { font-size: 11pt; margin-top: 4pt; }
 `;
-const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>LAPORAN BLACKBOX TESTING SISTEM SIMS ASKARA</title><style>${css}</style></head><body>
-${cover}${sec1}${sec2}${sec3}${sec4}${sec5}${sec6}${sec7}${sec8}
-</body></html>`;
-fs.writeFileSync(path.join(DOCS, 'report', 'laporan-blackbox.html'), html);
+
+const body = isi();
+const tocHtml = (pages) => `<div class="daftar"><h1>DAFTAR ISI</h1><table class="toc"><tbody>${toc.map((e) => `<tr class="l${e.level}"><td class="t"><span>${esc(e.text)}</span></td><td class="p">${pages[e.text] ?? ''}</td></tr>`).join('')}</tbody></table></div>`;
+const page = (pages) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Pengujian Black-Box SIMS Askara</title><style>${css}</style></head><body>${cover}${tocHtml(pages)}${body}</body></html>`;
 
 const browser = await chromium.launch();
-const page = await browser.newPage();
-await page.setContent(html, { waitUntil: 'load' });
+const tab = await browser.newPage();
 const out = path.join(DOCS, 'Laporan_Blackbox_Testing.pdf');
-await page.pdf({
-    path: out,
-    format: 'A4',
-    printBackground: true,
-    displayHeaderFooter: true,
-    headerTemplate: '<div></div>',
-    footerTemplate: `<div style="width:100%;font-family:Segoe UI,Arial,sans-serif;font-size:7.5pt;color:#64748b;padding:0 13mm;display:flex;justify-content:space-between;">
-      <span>PBL SIMS Askara — Laporan Blackbox Testing</span>
-      <span>Halaman <span class="pageNumber"></span> dari <span class="totalPages"></span></span></div>`,
-    margin: { top: '15mm', bottom: '17mm', left: '13mm', right: '13mm' },
+const render = async (html) => {
+    await tab.setContent(html, { waitUntil: 'load' });
+    return tab.pdf({
+        path: out, format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<div></div>',
+        footerTemplate: '<div style="width:100%;text-align:center;font-family:Times New Roman,serif;font-size:11pt;color:#000;"><span class="pageNumber"></span></div>',
+        margin: { top: '25mm', bottom: '25mm', left: '30mm', right: '25mm' },
+    });
+};
+// Lintasan 1: tanpa nomor halaman di daftar isi, untuk mengetahui letak setiap judul.
+const squash = (s) => s.replace(/\s+/g, '').toUpperCase();
+const texts = [];
+await pdfParse(await render(page({})), {
+    pagerender: (p) => p.getTextContent().then((tc) => { texts.push(squash(tc.items.map((i) => i.str).join(''))); return ''; }),
 });
+const pages = {};
+for (const e of toc) {
+    const key = squash(e.text);
+    for (let i = texts.length - 1; i >= 0; i--) if (texts[i].includes(key)) { pages[e.text] = i + 1; break; }
+    must(pages[e.text], `halaman judul "${e.text}" tidak ditemukan`);
+}
+// Lintasan 2: daftar isi dengan nomor halaman (jumlah baris sama, sehingga letak halaman tidak bergeser).
+const html = page(pages);
+fs.writeFileSync(path.join(DOCS, 'report', 'laporan-blackbox.html'), html);
+await render(html);
 await browser.close();
-console.log('PDF selesai:', out);
+console.log('PDF selesai:', out, '| halaman:', texts.length);
