@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\SqlHelper;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -20,22 +21,22 @@ class PurchaseOrderController extends Controller
     public function index(Request $request)
     {
 
-    $endRules = ['nullable', 'date'];
+        $endRules = ['nullable', 'date'];
 
-    if ($request->filled('start')) {
-        $endRules[] = 'after_or_equal:start';
-    }
+        if ($request->filled('start')) {
+            $endRules[] = 'after_or_equal:start';
+        }
 
         $validated = $request->validate([
-            'q'        => ['nullable', 'string', 'max:100'],
+            'q' => ['nullable', 'string', 'max:100'],
             'supplier' => ['nullable', 'integer'],
             'status' => ['nullable', 'in:draft,ordered,partial,received,closed_partial,cancelled'],
-            'start'    => ['nullable', 'date'],
-            'end'      => $endRules,
+            'start' => ['nullable', 'date'],
+            'end' => $endRules,
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
         ]);
 
-        $search  = trim($validated['q'] ?? '');
+        $search = trim($validated['q'] ?? '');
         $perPage = (int) ($validated['per_page'] ?? 10);
 
         // Query utama: PO + nama supplier.
@@ -57,7 +58,7 @@ class PurchaseOrderController extends Controller
 
             $query->where(function ($q) use ($like, $pattern) {
                 $q->where('po.po_number', $like, $pattern)
-                  ->orWhere('s.name', $like, $pattern);
+                    ->orWhere('s.name', $like, $pattern);
             });
         }
 
@@ -103,14 +104,14 @@ class PurchaseOrderController extends Controller
             $items = $itemStats->get($po->id);
 
             return [
-                'id'       => $po->id,
-                'number'   => $po->po_number,
-                'date'     => Carbon::parse($po->order_date),
+                'id' => $po->id,
+                'number' => $po->po_number,
+                'date' => Carbon::parse($po->order_date),
                 'supplier' => $po->supplier,
                 'variants' => (int) ($items->variants ?? 0),
-                'total'    => (float) ($items->total ?? 0),
-                'eta'      => $po->expected_date ? Carbon::parse($po->expected_date) : null,
-                'status'   => $po->status,
+                'total' => (float) ($items->total ?? 0),
+                'eta' => $po->expected_date ? Carbon::parse($po->expected_date) : null,
+                'status' => $po->status,
             ];
         });
 
@@ -122,13 +123,13 @@ class PurchaseOrderController extends Controller
             ->pluck('c', 'status');
 
         $stats = [
-            'draft'     => (int) ($counts['draft'] ?? 0),
-            'ordered'   => (int) ($counts['ordered'] ?? 0),
-            'partial'   => (int) ($counts['partial'] ?? 0),
-            'received'  => (int) ($counts['received'] ?? 0),
+            'draft' => (int) ($counts['draft'] ?? 0),
+            'ordered' => (int) ($counts['ordered'] ?? 0),
+            'partial' => (int) ($counts['partial'] ?? 0),
+            'received' => (int) ($counts['received'] ?? 0),
             'closed_partial' => (int) ($counts['closed_partial'] ?? 0),
             'cancelled' => (int) ($counts['cancelled'] ?? 0),
-            'total'     => $orders->total(), // jumlah PO sesuai filter
+            'total' => $orders->total(), // jumlah PO sesuai filter
         ];
         $stats['open'] = $stats['draft'] + $stats['ordered'] + $stats['partial'];
 
@@ -138,11 +139,11 @@ class PurchaseOrderController extends Controller
             ->get(['id', 'name']);
 
         return view('pages.purchase-orders.index', [
-            'title'     => 'Purchase Order',
-            'orders'    => $orders,
-            'stats'     => $stats,
+            'title' => 'Purchase Order',
+            'orders' => $orders,
+            'stats' => $stats,
             'suppliers' => $suppliers,
-            'perPage'   => $perPage,
+            'perPage' => $perPage,
         ]);
     }
 
@@ -316,7 +317,7 @@ class PurchaseOrderController extends Controller
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download(
-            'purchase-order-' . $po->po_number . '.pdf'
+            'purchase-order-'.$po->po_number.'.pdf'
         );
     }
 
@@ -500,7 +501,7 @@ class PurchaseOrderController extends Controller
             'expected_date' => ['nullable', 'date', 'after_or_equal:order_date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
-                        'items.*.variant_id' => [
+            'items.*.variant_id' => [
                 'required',
                 'integer',
                 'distinct',
@@ -531,52 +532,63 @@ class PurchaseOrderController extends Controller
         $status = $validated['action'] === 'send' ? 'ordered' : 'draft';
         $savedId = null;
 
-        DB::transaction(function () use ($validated, $userId, $status, $poId, &$savedId) {
-            $now = now();
+        $maxAttempts = $poId === null ? 3 : 1;
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            try {
+                DB::transaction(function () use ($validated, $userId, $status, $poId, &$savedId) {
+                    $now = now();
 
-            $header = [
-                'supplier_id' => $validated['supplier_id'],
-                'order_date' => $validated['order_date'],
-                'expected_date' => $validated['expected_date'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'status' => $status,
-                'updated_at' => $now,
-            ];
+                    $header = [
+                        'supplier_id' => $validated['supplier_id'],
+                        'order_date' => $validated['order_date'],
+                        'expected_date' => $validated['expected_date'] ?? null,
+                        'notes' => $validated['notes'] ?? null,
+                        'status' => $status,
+                        'updated_at' => $now,
+                    ];
 
-            if ($poId === null) {
-                $poId = DB::table('purchase_orders')->insertGetId($header + [
-                    'po_number' => $this->nextNumber(),
-                    'created_by' => $userId,
-                    'created_at' => $now,
-                ]);
-            } else {
-                $current = DB::table('purchase_orders')
-                    ->where('id', $poId)
-                    ->lockForUpdate()
-                    ->first(['status']);
+                    $targetPoId = $poId;
+                    if ($targetPoId === null) {
+                        $targetPoId = DB::table('purchase_orders')->insertGetId($header + [
+                            'po_number' => $this->nextNumber(true),
+                            'created_by' => $userId,
+                            'created_at' => $now,
+                        ]);
+                    } else {
+                        $current = DB::table('purchase_orders')
+                            ->where('id', $targetPoId)
+                            ->lockForUpdate()
+                            ->first(['status']);
 
-                if (! $current || $current->status !== 'draft') {
-                    throw ValidationException::withMessages([
-                        'items' => 'PO sudah tidak berstatus Draft dan tidak dapat diubah.',
-                    ]);
+                        if (! $current || $current->status !== 'draft') {
+                            throw ValidationException::withMessages([
+                                'items' => 'PO sudah tidak berstatus Draft dan tidak dapat diubah.',
+                            ]);
+                        }
+
+                        DB::table('purchase_orders')->where('id', $targetPoId)->update($header);
+                        DB::table('purchase_order_items')->where('purchase_order_id', $targetPoId)->delete();
+                    }
+
+                    DB::table('purchase_order_items')->insert(
+                        collect($validated['items'])->map(fn ($i) => [
+                            'purchase_order_id' => $targetPoId,
+                            'variant_id' => (int) $i['variant_id'],
+                            'qty_ordered' => (int) $i['qty_ordered'],
+                            'qty_received' => 0,
+                            'unit_cost' => $i['unit_cost'],
+                        ])->all()
+                    );
+
+                    $savedId = $targetPoId;
+                });
+                break;
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt === $maxAttempts) {
+                    throw $e;
                 }
-
-                DB::table('purchase_orders')->where('id', $poId)->update($header);
-                DB::table('purchase_order_items')->where('purchase_order_id', $poId)->delete();
             }
-
-            DB::table('purchase_order_items')->insert(
-                collect($validated['items'])->map(fn ($i) => [
-                    'purchase_order_id' => $poId,
-                    'variant_id' => (int) $i['variant_id'],
-                    'qty_ordered' => (int) $i['qty_ordered'],
-                    'qty_received' => 0,
-                    'unit_cost' => $i['unit_cost'],
-                ])->all()
-            );
-
-            $savedId = $poId;
-        });
+        }
 
         return redirect()
             ->route('purchase-orders.show', $savedId)
@@ -666,18 +678,19 @@ class PurchaseOrderController extends Controller
     }
 
     /** Nomor PO berurut per hari, mis. PO-20261018-001. */
-    private function nextNumber(): string
+    private function nextNumber(bool $forUpdate = false): string
     {
-        $stamp = 'PO-' . now()->format('Ymd') . '-';
+        $stamp = 'PO-'.now()->format('Ymd').'-';
 
         $last = DB::table('purchase_orders')
-            ->where('po_number', 'like', $stamp . '%')
+            ->where('po_number', 'like', $stamp.'%')
             ->orderByDesc('id')
+            ->when($forUpdate, fn ($q) => $q->lockForUpdate())
             ->value('po_number');
 
         $suffix = $last ? substr($last, strlen($stamp)) : '0';
         $next = is_numeric($suffix) ? ((int) $suffix) + 1 : 1;
 
-        return $stamp . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+        return $stamp.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }
 }
