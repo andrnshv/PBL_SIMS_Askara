@@ -6,9 +6,9 @@ use App\Support\SqlHelper;
 use App\Support\StockAlertService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class StockController extends Controller
@@ -34,7 +34,7 @@ class StockController extends Controller
 
         // Ringkasan stok dihitung dari database, tanpa dipengaruhi filter.
         $summary = (clone $baseQuery)
-            ->selectRaw("
+            ->selectRaw('
                 COUNT(*) AS total,
                 SUM(CASE
                     WHEN v.current_stock > COALESCE(v.reorder_point, 0)
@@ -49,7 +49,7 @@ class StockController extends Controller
                     WHEN v.current_stock <= 0
                     THEN 1 ELSE 0
                 END) AS habis
-            ")
+            ')
             ->first();
 
         // Nilai persediaan = stok positif x harga pokok, seluruh varian aktif.
@@ -160,14 +160,19 @@ class StockController extends Controller
         ]);
     }
 
-
     public function history(Request $request)
     {
+        $endRules = ['nullable', 'date'];
+
+        if ($request->filled('start')) {
+            $endRules[] = 'after_or_equal:start';
+        }
+
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', 'in:masuk,keluar,penyesuaian'],
             'start' => ['nullable', 'date'],
-            'end' => ['nullable', 'date', 'after_or_equal:start'],
+            'end' => $endRules,
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
             'variant' => ['nullable', 'integer', 'exists:product_variants,id'],
         ]);
@@ -252,10 +257,10 @@ class StockController extends Controller
         $query->when($type !== '', function ($sub) use ($type, $like) {
             if ($type === 'masuk') {
                 $sub->where('sm.qty_change', '>', 0)
-                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
+                    ->where('sm.movement_type', 'not '.$like, '%adjustment%');
             } elseif ($type === 'keluar') {
                 $sub->where('sm.qty_change', '<', 0)
-                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
+                    ->where('sm.movement_type', 'not '.$like, '%adjustment%');
             } else {
                 $sub->where('sm.movement_type', $like, '%adjustment%');
             }
@@ -283,7 +288,7 @@ class StockController extends Controller
             );
 
             return [
-                'datetime' => \Carbon\Carbon::parse($m->created_at),
+                'datetime' => Carbon::parse($m->created_at),
                 'type' => $typeLabel,
                 'movement_type' => $m->movement_type,
                 'delta' => (int) $m->qty_change,
@@ -294,12 +299,12 @@ class StockController extends Controller
                 'sku' => $m->sku,
                 'unit' => $m->unit,
                 'ref' => match (true) {
-                    $m->movement_type === 'receipt_void' && (bool) $m->receipt_no => 'Batal ' . $m->receipt_no,
+                    $m->movement_type === 'receipt_void' && (bool) $m->receipt_no => 'Batal '.$m->receipt_no,
                     (bool) $m->receipt_no => $m->receipt_no,
                     (bool) $m->opname_no => $m->opname_no,
-                    $m->movement_type === 'sale_cancel' => 'Batal ' . ($m->invoice_no ?: 'penjualan #' . $m->reference_id),
-                    $m->movement_type === 'sale' => $m->invoice_no ?: 'Penjualan #' . $m->reference_id,
-                    (bool) $m->reference_type => $m->reference_type . ' #' . $m->reference_id,
+                    $m->movement_type === 'sale_cancel' => 'Batal '.($m->invoice_no ?: 'penjualan #'.$m->reference_id),
+                    $m->movement_type === 'sale' => $m->invoice_no ?: 'Penjualan #'.$m->reference_id,
+                    (bool) $m->reference_type => $m->reference_type.' #'.$m->reference_id,
                     default => '-',
                 },
                 'ref_url' => match (true) {
@@ -336,12 +341,18 @@ class StockController extends Controller
 
     public function exportHistoryPdf(Request $request)
     {
+        $endRules = ['nullable', 'date'];
+
+        if ($request->filled('start')) {
+            $endRules[] = 'after_or_equal:start';
+        }
+
         // Validasi filter yang sama dengan halaman Stock History.
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', 'in:masuk,keluar,penyesuaian'],
             'start' => ['nullable', 'date'],
-            'end' => ['nullable', 'date', 'after_or_equal:start'],
+            'end' => $endRules,
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
             'variant' => ['nullable', 'integer', 'exists:product_variants,id'],
         ]);
@@ -425,10 +436,10 @@ class StockController extends Controller
         $query->when($type !== '', function ($sub) use ($type, $like) {
             if ($type === 'masuk') {
                 $sub->where('sm.qty_change', '>', 0)
-                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
+                    ->where('sm.movement_type', 'not '.$like, '%adjustment%');
             } elseif ($type === 'keluar') {
                 $sub->where('sm.qty_change', '<', 0)
-                    ->where('sm.movement_type', 'not ' . $like, '%adjustment%');
+                    ->where('sm.movement_type', 'not '.$like, '%adjustment%');
             } else {
                 $sub->where('sm.movement_type', $like, '%adjustment%');
             }
@@ -439,12 +450,12 @@ class StockController extends Controller
 
         $incomingCount = (clone $query)
             ->where('sm.qty_change', '>', 0)
-            ->where('sm.movement_type', 'not ' . $like, '%adjustment%')
+            ->where('sm.movement_type', 'not '.$like, '%adjustment%')
             ->count('sm.id');
 
         $outgoingCount = (clone $query)
             ->where('sm.qty_change', '<', 0)
-            ->where('sm.movement_type', 'not ' . $like, '%adjustment%')
+            ->where('sm.movement_type', 'not '.$like, '%adjustment%')
             ->count('sm.id');
 
         $adjustmentCount = (clone $query)
@@ -478,15 +489,12 @@ class StockController extends Controller
                     'sku' => $m->sku,
                     'unit' => $m->unit,
                     'ref' => match (true) {
-                        $m->movement_type === 'receipt_void' && (bool) $m->receipt_no => 'Batal ' . $m->receipt_no,
+                        $m->movement_type === 'receipt_void' && (bool) $m->receipt_no => 'Batal '.$m->receipt_no,
                         (bool) $m->receipt_no => $m->receipt_no,
                         (bool) $m->opname_no => $m->opname_no,
-                        $m->movement_type === 'sale_cancel' =>
-                            'Batal ' . ($m->invoice_no ?: 'penjualan #' . $m->reference_id),
-                        $m->movement_type === 'sale' =>
-                            $m->invoice_no ?: 'Penjualan #' . $m->reference_id,
-                        (bool) $m->reference_type =>
-                            $m->reference_type . ' #' . $m->reference_id,
+                        $m->movement_type === 'sale_cancel' => 'Batal '.($m->invoice_no ?: 'penjualan #'.$m->reference_id),
+                        $m->movement_type === 'sale' => $m->invoice_no ?: 'Penjualan #'.$m->reference_id,
+                        (bool) $m->reference_type => $m->reference_type.' #'.$m->reference_id,
                         default => '-',
                     },
                     'officer' => $m->officer ?? '-',
@@ -530,11 +538,17 @@ class StockController extends Controller
 
     public function opnameIndex(Request $request)
     {
+        $endRules = ['nullable', 'date'];
+
+        if ($request->filled('start')) {
+            $endRules[] = 'after_or_equal:start';
+        }
+
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:draft,selesai'],
             'start' => ['nullable', 'date'],
-            'end' => ['nullable', 'date', 'after_or_equal:start'],
+            'end' => $endRules,
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
         ]);
 
@@ -706,7 +720,6 @@ class StockController extends Controller
         ]);
     }
 
-
     public function exportOpnamePdf(int $id)
     {
         // Mengambil informasi utama Stock Opname.
@@ -769,7 +782,7 @@ class StockController extends Controller
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download(
-            'laporan-stock-opname-' . $id . '.pdf'
+            'laporan-stock-opname-'.$id.'.pdf'
         );
     }
 
@@ -822,7 +835,7 @@ class StockController extends Controller
             ->with('success', "Draft {$result['opname_no']} dihapus.");
     }
 
-       /**
+    /**
      * Simpan draft atau selesaikan opname (insert baru atau update draft).
      * Seluruh proses dalam satu transaksi; stok baru berubah saat "finish".
      */
@@ -831,7 +844,7 @@ class StockController extends Controller
         $validated = $request->validate([
             'action' => ['required', 'in:draft,finish'],
             'opname_date' => ['required', 'date'],
-            'warehouse' => ['required', 'in:' . self::WAREHOUSE],
+            'warehouse' => ['required', 'in:'.self::WAREHOUSE],
             'notes' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.variant_id' => [
@@ -860,130 +873,141 @@ class StockController extends Controller
         $changes = []; // perubahan stok, dipakai untuk email stok habis / reorder
 
         try {
-            DB::transaction(function () use (
-                $validated, $items, $finish, $userId, $opnameId, &$savedId, &$changes
-            ) {
-                $now = now();
+            $maxAttempts = $opnameId === null ? 3 : 1;
+            for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+                $savedId = null;
+                $changes = [];
+                try {
+                    DB::transaction(function () use (
+                        $validated, $items, $finish, $userId, $opnameId, &$savedId, &$changes
+                    ) {
+                        $now = now();
 
-                // Kunci semua varian (urut ID) agar stok konsisten.
-                $stocks = DB::table('product_variants as pv')
-                    ->join('products as p', 'p.id', '=', 'pv.product_id')
-                    ->whereIn('pv.id', $items->pluck('variant_id'))
-                    ->where('pv.status', 'active')
-                    ->where('p.status', 'active')
-                    ->whereNull('pv.merged_into_variant_id')
-                    ->orderBy('pv.id')
-                    ->lockForUpdate()
-                    ->pluck('pv.current_stock', 'pv.id');
+                        // Kunci semua varian (urut ID) agar stok konsisten.
+                        $stocks = DB::table('product_variants as pv')
+                            ->join('products as p', 'p.id', '=', 'pv.product_id')
+                            ->whereIn('pv.id', $items->pluck('variant_id'))
+                            ->where('pv.status', 'active')
+                            ->where('p.status', 'active')
+                            ->whereNull('pv.merged_into_variant_id')
+                            ->orderBy('pv.id')
+                            ->lockForUpdate()
+                            ->pluck('pv.current_stock', 'pv.id');
 
-                if ($stocks->count() !== $items->count()) {
-                    throw ValidationException::withMessages([
-                        'items' => 'Terdapat varian yang sudah tidak aktif, sudah digabung, atau produknya tidak aktif. Silakan periksa kembali daftar varian.',
-                    ]);
-                }
-
-                // Validasi penyelesaian memakai stok terkunci (terbaru).
-                if ($finish) {
-                    foreach ($items as $index => $item) {
-                        if ($item['counted'] === null) {
+                        if ($stocks->count() !== $items->count()) {
                             throw ValidationException::withMessages([
-                                "items.$index.counted" =>
-                                    'Semua varian harus memiliki hasil hitung fisik sebelum opname diselesaikan.',
+                                'items' => 'Terdapat varian yang sudah tidak aktif, sudah digabung, atau produknya tidak aktif. Silakan periksa kembali daftar varian.',
                             ]);
                         }
 
-                        $diff = $item['counted'] - (int) $stocks[$item['variant_id']];
+                        // Validasi penyelesaian memakai stok terkunci (terbaru).
+                        if ($finish) {
+                            foreach ($items as $index => $item) {
+                                if ($item['counted'] === null) {
+                                    throw ValidationException::withMessages([
+                                        "items.$index.counted" => 'Semua varian harus memiliki hasil hitung fisik sebelum opname diselesaikan.',
+                                    ]);
+                                }
 
-                        if ($diff !== 0 && $item['note'] === '') {
-                            throw ValidationException::withMessages([
-                                "items.$index.note" =>
-                                    'Catatan wajib diisi untuk varian yang memiliki selisih.',
+                                $diff = $item['counted'] - (int) $stocks[$item['variant_id']];
+
+                                if ($diff !== 0 && $item['note'] === '') {
+                                    throw ValidationException::withMessages([
+                                        "items.$index.note" => 'Catatan wajib diisi untuk varian yang memiliki selisih.',
+                                    ]);
+                                }
+                            }
+                        }
+
+                        $header = [
+                            'opname_date' => $validated['opname_date'],
+                            'notes' => $validated['notes'] ?? null,
+                            'updated_at' => $now,
+                        ];
+
+                        $targetOpnameId = $opnameId;
+                        if ($targetOpnameId === null) {
+                            $targetOpnameId = DB::table('stock_opnames')->insertGetId($header + [
+                                'opname_no' => $this->nextNumber('stock_opnames', 'opname_no', 'OPN', true),
+                                'status' => 'draft',
+                                'performed_by' => $userId,
+                                'created_at' => $now,
+                            ]);
+                        } else {
+                            // Kunci dokumen & pastikan masih draft.
+                            $current = DB::table('stock_opnames')
+                                ->where('id', $targetOpnameId)
+                                ->lockForUpdate()
+                                ->first(['status']);
+
+                            if (! $current || $current->status !== 'draft') {
+                                throw ValidationException::withMessages([
+                                    'items' => 'Dokumen opname sudah selesai dan tidak dapat diubah.',
+                                ]);
+                            }
+
+                            DB::table('stock_opnames')->where('id', $targetOpnameId)->update($header);
+                            DB::table('stock_opname_items')->where('opname_id', $targetOpnameId)->delete();
+                        }
+
+                        foreach ($items as $item) {
+                            $system = (int) $stocks[$item['variant_id']];
+                            $counted = $item['counted'];
+                            $diff = $counted === null ? null : $counted - $system;
+
+                            DB::table('stock_opname_items')->insert([
+                                'opname_id' => $targetOpnameId,
+                                'variant_id' => $item['variant_id'],
+                                'system_qty' => $system,
+                                'physical_qty' => $counted,
+                                'difference' => $diff,
+                                'reason' => $item['note'] !== '' ? $item['note'] : null,
+                            ]);
+
+                            if (! $finish || $diff === 0) {
+                                continue;
+                            }
+
+                            DB::table('stock_movements')->insert([
+                                'variant_id' => $item['variant_id'],
+                                'movement_type' => 'opname_adjustment',
+                                'qty_change' => $diff,
+                                'stock_before' => $system,
+                                'stock_after' => $counted,
+                                'reference_type' => 'stock_opname',
+                                'reference_id' => $targetOpnameId,
+                                'created_by' => $userId,
+                                'created_at' => $now,
+                            ]);
+
+                            DB::table('product_variants')
+                                ->where('id', $item['variant_id'])
+                                ->update(['current_stock' => $counted, 'updated_at' => $now]);
+
+                            $changes[] = [
+                                'variant_id' => $item['variant_id'],
+                                'before' => $system,
+                                'after' => $counted,
+                            ];
+                        }
+
+                        if ($finish) {
+                            DB::table('stock_opnames')->where('id', $targetOpnameId)->update([
+                                'status' => 'completed',
+                                'performed_by' => $userId,
+                                'completed_at' => $now,
                             ]);
                         }
+
+                        $savedId = $targetOpnameId;
+                    });
+                    break;
+                } catch (UniqueConstraintViolationException $e) {
+                    if ($attempt === $maxAttempts) {
+                        throw $e;
                     }
                 }
-
-                $header = [
-                    'opname_date' => $validated['opname_date'],
-                    'notes' => $validated['notes'] ?? null,
-                    'updated_at' => $now,
-                ];
-
-                if ($opnameId === null) {
-                    $opnameId = DB::table('stock_opnames')->insertGetId($header + [
-                        'opname_no' => $this->nextNumber('stock_opnames', 'opname_no', 'OPN'),
-                        'status' => 'draft',
-                        'performed_by' => $userId,
-                        'created_at' => $now,
-                    ]);
-                } else {
-                    // Kunci dokumen & pastikan masih draft.
-                    $current = DB::table('stock_opnames')
-                        ->where('id', $opnameId)
-                        ->lockForUpdate()
-                        ->first(['status']);
-
-                    if (! $current || $current->status !== 'draft') {
-                        throw ValidationException::withMessages([
-                            'items' => 'Dokumen opname sudah selesai dan tidak dapat diubah.',
-                        ]);
-                    }
-
-                    DB::table('stock_opnames')->where('id', $opnameId)->update($header);
-                    DB::table('stock_opname_items')->where('opname_id', $opnameId)->delete();
-                }
-
-                foreach ($items as $item) {
-                    $system = (int) $stocks[$item['variant_id']];
-                    $counted = $item['counted'];
-                    $diff = $counted === null ? null : $counted - $system;
-
-                    DB::table('stock_opname_items')->insert([
-                        'opname_id' => $opnameId,
-                        'variant_id' => $item['variant_id'],
-                        'system_qty' => $system,
-                        'physical_qty' => $counted,
-                        'difference' => $diff,
-                        'reason' => $item['note'] !== '' ? $item['note'] : null,
-                    ]);
-
-                    if (! $finish || $diff === 0) {
-                        continue;
-                    }
-
-                    DB::table('stock_movements')->insert([
-                        'variant_id' => $item['variant_id'],
-                        'movement_type' => 'opname_adjustment',
-                        'qty_change' => $diff,
-                        'stock_before' => $system,
-                        'stock_after' => $counted,
-                        'reference_type' => 'stock_opname',
-                        'reference_id' => $opnameId,
-                        'created_by' => $userId,
-                        'created_at' => $now,
-                    ]);
-
-                    DB::table('product_variants')
-                        ->where('id', $item['variant_id'])
-                        ->update(['current_stock' => $counted, 'updated_at' => $now]);
-
-                    $changes[] = [
-                        'variant_id' => $item['variant_id'],
-                        'before' => $system,
-                        'after' => $counted,
-                    ];
-                }
-
-                if ($finish) {
-                    DB::table('stock_opnames')->where('id', $opnameId)->update([
-                        'status' => 'completed',
-                        'performed_by' => $userId,
-                        'completed_at' => $now,
-                    ]);
-                }
-
-                $savedId = $opnameId;
-            });
+            }
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -1073,18 +1097,19 @@ class StockController extends Controller
     }
 
     /** Nomor dokumen berurut per hari, mis. OPN-20261018-003. */
-    private function nextNumber(string $table, string $column, string $prefix): string
+    private function nextNumber(string $table, string $column, string $prefix, bool $forUpdate = false): string
     {
-        $stamp = $prefix . '-' . now()->format('Ymd') . '-';
+        $stamp = $prefix.'-'.now()->format('Ymd').'-';
 
         $last = DB::table($table)
-            ->where($column, 'like', $stamp . '%')
+            ->where($column, 'like', $stamp.'%')
             ->orderByDesc('id')
+            ->when($forUpdate, fn ($q) => $q->lockForUpdate())
             ->value($column);
 
         $suffix = $last ? substr($last, strlen($stamp)) : '0';
         $next = is_numeric($suffix) ? ((int) $suffix) + 1 : 1;
 
-        return $stamp . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+        return $stamp.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }
 }

@@ -6,6 +6,7 @@ use App\Support\SqlHelper;
 use App\Support\StockAlertService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -20,10 +21,16 @@ class StockInController extends Controller
     /** Daftar dokumen penerimaan (tab "Penerimaan barang" di menu Pembelian). */
     public function index(Request $request)
     {
+        $endRules = ['nullable', 'date'];
+
+        if ($request->filled('start')) {
+            $endRules[] = 'after_or_equal:start';
+        }
+
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'start' => ['nullable', 'date'],
-            'end' => ['nullable', 'date', 'after_or_equal:start'],
+            'end' => $endRules,
             'per_page' => ['nullable', 'integer', 'in:10,25,50'],
         ]);
 
@@ -167,7 +174,7 @@ class StockInController extends Controller
         ])->setPaper('a4', 'portrait');
 
         return $pdf->download(
-            'bukti-penerimaan-' . $receipt->receipt_no . '.pdf'
+            'bukti-penerimaan-'.$receipt->receipt_no.'.pdf'
         );
     }
 
@@ -282,7 +289,7 @@ class StockInController extends Controller
     {
         $validated = $request->validate([
             'received_at' => ['required', 'date'],
-            'warehouse' => ['nullable', 'in:' . StockController::WAREHOUSE],
+            'warehouse' => ['nullable', 'in:'.StockController::WAREHOUSE],
             'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')],
             'purchase_order_id' => ['nullable', 'integer', 'exists:purchase_orders,id'],
             'delivery_ref' => ['nullable', 'string', 'max:100'],
@@ -303,205 +310,215 @@ class StockInController extends Controller
         $userId = $this->actor()->id;
         $receiptId = null;
 
-        DB::transaction(function () use ($validated, $userId, &$receiptId) {
-            $now = now();
-            $items = collect($validated['items'])->map(fn ($i) => [
-                'variant_id' => (int) $i['variant_id'],
-                'qty' => (int) $i['qty'],
-            ]);
-
-            // Kunci PO (jika ada) SEBELUM mengunci product_variants agar urutan lock konsisten dengan void().
-            $poId = $validated['purchase_order_id'] ?? null;
-            $po = null;
-            $poItems = collect();
-            $supplierId = $validated['supplier_id'] ?? null;
-
-            if ($poId) {
-                $po = DB::table('purchase_orders')
-                    ->where('id', $poId)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! in_array($po->status, ['ordered', 'partial'], true)) {
-                    throw ValidationException::withMessages([
-                        'items' => 'PO ini tidak dapat menerima barang (status: ' . $po->status . ').',
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $receiptId = null;
+            try {
+                DB::transaction(function () use ($validated, $userId, &$receiptId) {
+                    $now = now();
+                    $items = collect($validated['items'])->map(fn ($i) => [
+                        'variant_id' => (int) $i['variant_id'],
+                        'qty' => (int) $i['qty'],
                     ]);
-                }
 
-                $supplierId = $po->supplier_id;
+                    // Kunci PO (jika ada) SEBELUM mengunci product_variants agar urutan lock konsisten dengan void().
+                    $poId = $validated['purchase_order_id'] ?? null;
+                    $po = null;
+                    $poItems = collect();
+                    $supplierId = $validated['supplier_id'] ?? null;
 
-                $poItems = DB::table('purchase_order_items')
-                    ->where('purchase_order_id', $poId)
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('variant_id');
-            } elseif ($supplierId) {
-                $supplierActive = DB::table('suppliers')
-                    ->where('id', $supplierId)
-                    ->where('is_active', true)
-                    ->exists();
+                    if ($poId) {
+                        $po = DB::table('purchase_orders')
+                            ->where('id', $poId)
+                            ->lockForUpdate()
+                            ->first();
 
-                if (! $supplierActive) {
-                    throw ValidationException::withMessages([
-                        'supplier_id' => 'Supplier yang dipilih sudah tidak aktif.',
-                    ]);
-                }
-            }
+                        if (! in_array($po->status, ['ordered', 'partial'], true)) {
+                            throw ValidationException::withMessages([
+                                'items' => 'PO ini tidak dapat menerima barang (status: '.$po->status.').',
+                            ]);
+                        }
 
-            // Kunci varian (urut ID) agar stok konsisten.
-            $variants = DB::table('product_variants as v')
-                ->join('products as p', 'p.id', '=', 'v.product_id')
-                ->whereIn('v.id', $items->pluck('variant_id')->sort()->values())
-                ->select([
-                    'v.id',
-                    'v.current_stock',
-                    'v.cost_price',
-                    'v.status as variant_status',
-                    'v.merged_into_variant_id',
-                    'p.name as product_name',
-                    'v.name as variant_name',
-                    'p.status as product_status',
-                ])
-                ->orderBy('v.id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+                        $supplierId = $po->supplier_id;
 
-            if ($variants->count() !== $items->count()) {
-                throw ValidationException::withMessages([
-                    'items' => 'Ada varian yang tidak ditemukan.',
-                ]);
-            }
+                        $poItems = DB::table('purchase_order_items')
+                            ->where('purchase_order_id', $poId)
+                            ->lockForUpdate()
+                            ->get()
+                            ->keyBy('variant_id');
+                    } elseif ($supplierId) {
+                        $supplierActive = DB::table('suppliers')
+                            ->where('id', $supplierId)
+                            ->where('is_active', true)
+                            ->exists();
 
-            foreach ($items as $item) {
-                $v = $variants->get($item['variant_id']);
+                        if (! $supplierActive) {
+                            throw ValidationException::withMessages([
+                                'supplier_id' => 'Supplier yang dipilih sudah tidak aktif.',
+                            ]);
+                        }
+                    }
 
-                if ((int) $v->current_stock + $item['qty'] > 2147483647) {
-                    throw ValidationException::withMessages([
-                        'items' => "Stok {$v->product_name} - {$v->variant_name} melebihi batas maksimum sistem.",
-                    ]);
-                }
+                    // Kunci varian (urut ID) agar stok konsisten.
+                    $variants = DB::table('product_variants as v')
+                        ->join('products as p', 'p.id', '=', 'v.product_id')
+                        ->whereIn('v.id', $items->pluck('variant_id')->sort()->values())
+                        ->select([
+                            'v.id',
+                            'v.current_stock',
+                            'v.cost_price',
+                            'v.status as variant_status',
+                            'v.merged_into_variant_id',
+                            'p.name as product_name',
+                            'v.name as variant_name',
+                            'p.status as product_status',
+                        ])
+                        ->orderBy('v.id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
 
-                if (
-                    $v->variant_status !== 'active' ||
-                    $v->product_status !== 'active' ||
-                    $v->merged_into_variant_id !== null
-                ) {
-                    throw ValidationException::withMessages([
-                        'items' => "Varian {$v->product_name} - {$v->variant_name} tidak aktif atau sudah digabung.",
-                    ]);
-                }
-            }
-
-            // Jika berasal dari PO: cek sisa jumlah tiap varian.
-            if ($poId) {
-                $hasOver = false;
-
-                foreach ($items as $item) {
-                    $poItem = $poItems->get($item['variant_id']);
-                    $v = $variants->get($item['variant_id']);
-                    $label = "{$v->product_name} - {$v->variant_name}";
-
-                    if (! $poItem) {
+                    if ($variants->count() !== $items->count()) {
                         throw ValidationException::withMessages([
-                            'items' => "Varian {$label} tidak ada di PO {$po->po_number}.",
+                            'items' => 'Ada varian yang tidak ditemukan.',
                         ]);
                     }
 
-                    if ((int) $poItem->qty_received + $item['qty'] > 2147483647) {
-                        throw ValidationException::withMessages([
-                            'items' => "Jumlah diterima untuk {$label} melebihi batas maksimum sistem.",
-                        ]);
+                    foreach ($items as $item) {
+                        $v = $variants->get($item['variant_id']);
+
+                        if ((int) $v->current_stock + $item['qty'] > 2147483647) {
+                            throw ValidationException::withMessages([
+                                'items' => "Stok {$v->product_name} - {$v->variant_name} melebihi batas maksimum sistem.",
+                            ]);
+                        }
+
+                        if (
+                            $v->variant_status !== 'active' ||
+                            $v->product_status !== 'active' ||
+                            $v->merged_into_variant_id !== null
+                        ) {
+                            throw ValidationException::withMessages([
+                                'items' => "Varian {$v->product_name} - {$v->variant_name} tidak aktif atau sudah digabung.",
+                            ]);
+                        }
                     }
 
-                    $remaining = max($poItem->qty_ordered - $poItem->qty_received, 0);
+                    // Jika berasal dari PO: cek sisa jumlah tiap varian.
+                    if ($poId) {
+                        $hasOver = false;
 
-                    // Kelebihan kirim diperbolehkan, tapi harus dijelaskan di catatan.
-                    if ($item['qty'] > $remaining) {
-                        $hasOver = true;
+                        foreach ($items as $item) {
+                            $poItem = $poItems->get($item['variant_id']);
+                            $v = $variants->get($item['variant_id']);
+                            $label = "{$v->product_name} - {$v->variant_name}";
+
+                            if (! $poItem) {
+                                throw ValidationException::withMessages([
+                                    'items' => "Varian {$label} tidak ada di PO {$po->po_number}.",
+                                ]);
+                            }
+
+                            if ((int) $poItem->qty_received + $item['qty'] > 2147483647) {
+                                throw ValidationException::withMessages([
+                                    'items' => "Jumlah diterima untuk {$label} melebihi batas maksimum sistem.",
+                                ]);
+                            }
+
+                            $remaining = max($poItem->qty_ordered - $poItem->qty_received, 0);
+
+                            // Kelebihan kirim diperbolehkan, tapi harus dijelaskan di catatan.
+                            if ($item['qty'] > $remaining) {
+                                $hasOver = true;
+                            }
+                        }
+
+                        if ($hasOver && trim((string) ($validated['notes'] ?? '')) === '') {
+                            throw ValidationException::withMessages([
+                                'notes' => 'Ada jumlah yang melebihi sisa PO (kelebihan kirim). Catatan wajib diisi.',
+                            ]);
+                        }
                     }
-                }
 
-                if ($hasOver && trim((string) ($validated['notes'] ?? '')) === '') {
-                    throw ValidationException::withMessages([
-                        'notes' => 'Ada jumlah yang melebihi sisa PO (kelebihan kirim). Catatan wajib diisi.',
-                    ]);
-                }
-            }
-
-            $receiptId = DB::table('stock_receipts')->insertGetId([
-                'receipt_no' => $this->nextReceiptNumber(),
-                'receipt_date' => $validated['received_at'],
-                'supplier_id' => $supplierId,
-                'purchase_order_id' => $poId,
-                'delivery_ref' => $validated['delivery_ref'] ?? null,
-                'notes' => $validated['notes'] ?? null,
-                'received_by' => $userId,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            foreach ($items as $item) {
-                $v = $variants->get($item['variant_id']);
-                $before = (int) $v->current_stock;
-                $after = $before + $item['qty'];
-
-                // Harga beli diambil dari PO. Penerimaan tanpa PO memakai harga pokok varian saat ini.
-                $oldCost = (float) $v->cost_price;
-                $unitCost = $poId
-                    ? (float) ($poItems->get($item['variant_id'])->unit_cost ?? 0)
-                    : $oldCost;
-
-                $newCost = $this->averageCost($before, $oldCost, $item['qty'], $unitCost);
-
-                DB::table('stock_receipt_items')->insert([
-                    'receipt_id' => $receiptId,
-                    'variant_id' => $item['variant_id'],
-                    'qty_received' => $item['qty'],
-                    'unit_cost' => $unitCost,
-                ]);
-
-                DB::table('product_variants')
-                    ->where('id', $item['variant_id'])
-                    ->update([
-                        'current_stock' => $after,
-                        'cost_price' => $newCost,
+                    $receiptId = DB::table('stock_receipts')->insertGetId([
+                        'receipt_no' => $this->nextReceiptNumber(true),
+                        'receipt_date' => $validated['received_at'],
+                        'supplier_id' => $supplierId,
+                        'purchase_order_id' => $poId,
+                        'delivery_ref' => $validated['delivery_ref'] ?? null,
+                        'notes' => $validated['notes'] ?? null,
+                        'received_by' => $userId,
+                        'created_at' => $now,
                         'updated_at' => $now,
                     ]);
 
-                DB::table('stock_movements')->insert([
-                    'variant_id' => $item['variant_id'],
-                    'movement_type' => 'receipt',
-                    'qty_change' => $item['qty'],
-                    'stock_before' => $before,
-                    'stock_after' => $after,
-                    'reference_type' => 'stock_receipt',
-                    'reference_id' => $receiptId,
-                    'created_by' => $userId,
-                    'created_at' => $now,
-                ]);
+                    foreach ($items as $item) {
+                        $v = $variants->get($item['variant_id']);
+                        $before = (int) $v->current_stock;
+                        $after = $before + $item['qty'];
 
-                if ($poId) {
-                    DB::table('purchase_order_items')
-                        ->where('purchase_order_id', $poId)
-                        ->where('variant_id', $item['variant_id'])
-                        ->increment('qty_received', $item['qty']);
+                        // Harga beli diambil dari PO. Penerimaan tanpa PO memakai harga pokok varian saat ini.
+                        $oldCost = (float) $v->cost_price;
+                        $unitCost = $poId
+                            ? (float) ($poItems->get($item['variant_id'])->unit_cost ?? 0)
+                            : $oldCost;
+
+                        $newCost = $this->averageCost($before, $oldCost, $item['qty'], $unitCost);
+
+                        DB::table('stock_receipt_items')->insert([
+                            'receipt_id' => $receiptId,
+                            'variant_id' => $item['variant_id'],
+                            'qty_received' => $item['qty'],
+                            'unit_cost' => $unitCost,
+                        ]);
+
+                        DB::table('product_variants')
+                            ->where('id', $item['variant_id'])
+                            ->update([
+                                'current_stock' => $after,
+                                'cost_price' => $newCost,
+                                'updated_at' => $now,
+                            ]);
+
+                        DB::table('stock_movements')->insert([
+                            'variant_id' => $item['variant_id'],
+                            'movement_type' => 'receipt',
+                            'qty_change' => $item['qty'],
+                            'stock_before' => $before,
+                            'stock_after' => $after,
+                            'reference_type' => 'stock_receipt',
+                            'reference_id' => $receiptId,
+                            'created_by' => $userId,
+                            'created_at' => $now,
+                        ]);
+
+                        if ($poId) {
+                            DB::table('purchase_order_items')
+                                ->where('purchase_order_id', $poId)
+                                ->where('variant_id', $item['variant_id'])
+                                ->increment('qty_received', $item['qty']);
+                        }
+                    }
+
+                    // Status PO mengikuti penerimaan yang sudah tercatat.
+                    if ($poId) {
+                        $open = DB::table('purchase_order_items')
+                            ->where('purchase_order_id', $poId)
+                            ->whereRaw('qty_received < qty_ordered')
+                            ->exists();
+
+                        DB::table('purchase_orders')->where('id', $poId)->update([
+                            'status' => $open ? 'partial' : 'received',
+                            'updated_at' => $now,
+                        ]);
+                    }
+                });
+                break;
+            } catch (UniqueConstraintViolationException $e) {
+                if ($attempt === 3) {
+                    throw $e;
                 }
             }
-
-            // Status PO mengikuti penerimaan yang sudah tercatat.
-            if ($poId) {
-                $open = DB::table('purchase_order_items')
-                    ->where('purchase_order_id', $poId)
-                    ->whereRaw('qty_received < qty_ordered')
-                    ->exists();
-
-                DB::table('purchase_orders')->where('id', $poId)->update([
-                    'status' => $open ? 'partial' : 'received',
-                    'updated_at' => $now,
-                ]);
-            }
-       });
+        }
 
         // Email ringkasan stok masuk, dikirim setelah transaksi berhasil.
         StockAlertService::notifyReceipt($receiptId);
@@ -511,7 +528,6 @@ class StockInController extends Controller
             ->with('success', 'Stok masuk berhasil disimpan.');
     }
 
-    
     /** Batalkan penerimaan: stok dikurangi kembali & jumlah diterima di PO dikembalikan. */
     public function void(Request $request, int $id)
     {
@@ -576,8 +592,8 @@ class StockInController extends Controller
                     if ((int) $v->current_stock < (int) $item->qty_received) {
                         throw ValidationException::withMessages([
                             'void_reason' => "Stok {$v->product_name} - {$v->variant_name} tinggal {$v->current_stock}, "
-                                . "kurang dari jumlah penerimaan ({$item->qty_received}). "
-                                . 'Sebagian barang sudah keluar, gunakan stok opname.',
+                                ."kurang dari jumlah penerimaan ({$item->qty_received}). "
+                                .'Sebagian barang sudah keluar, gunakan stok opname.',
                         ]);
                     }
                 }
@@ -725,18 +741,19 @@ class StockInController extends Controller
         return round((($stockBefore * $oldCost) + ($qty * $unitCost)) / ($stockBefore + $qty), 2);
     }
 
-    private function nextReceiptNumber(): string
+    private function nextReceiptNumber(bool $forUpdate = false): string
     {
-        $stamp = 'IN-' . Carbon::now()->format('Ymd') . '-';
+        $stamp = 'IN-'.Carbon::now()->format('Ymd').'-';
 
         $last = DB::table('stock_receipts')
-            ->where('receipt_no', 'like', $stamp . '%')
+            ->where('receipt_no', 'like', $stamp.'%')
             ->orderByDesc('id')
+            ->when($forUpdate, fn ($q) => $q->lockForUpdate())
             ->value('receipt_no');
 
         $suffix = $last ? substr($last, strlen($stamp)) : '0';
         $next = is_numeric($suffix) ? ((int) $suffix) + 1 : 1;
 
-        return $stamp . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+        return $stamp.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
     }
 }
