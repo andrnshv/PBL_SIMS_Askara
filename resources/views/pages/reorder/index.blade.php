@@ -53,7 +53,7 @@
             ]" class="mb-2" />
 
             <h1 class="text-2xl font-bold tracking-tight text-[#0A1E45]">
-                Pengaturan reorder point
+                {{ $canEditReorder ? 'Pengaturan reorder point' : 'Reorder point' }}
             </h1>
             <p class="mt-1 text-sm text-slate-500">
                 Atur batas pemantauan stok untuk setiap varian produk.
@@ -97,6 +97,12 @@
         </div>
     @endif
 
+    @unless ($canEditReorder)
+        <div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="note">
+            Halaman ini hanya untuk dilihat. Perubahan reorder point hanya dapat dilakukan oleh Staff Pembelian.
+        </div>
+    @endunless
+
     {{-- Info --}}
     <div class="mb-5 flex items-start gap-3 rounded-lg bg-blue-50/80 px-4 py-3 text-sm text-slate-600">
         <svg xmlns="http://www.w3.org/2000/svg" class="mt-0.5 h-4 w-4 shrink-0 text-[#4C8DF6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -135,10 +141,11 @@
             <input type="hidden" name="per_page" value="{{ $perPage }}">
 
             <div>
-                <label class="mb-1.5 block text-sm text-slate-500">Pencarian</label>
+                <label for="q" class="mb-1.5 block text-sm text-slate-500">Pencarian</label>
                 <div class="relative">
                     <input
                         type="text"
+                        id="q"
                         name="q"
                         value="{{ $search }}"
                         placeholder="Cari nama produk, varian, atau SKU..."
@@ -153,8 +160,9 @@
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm text-slate-500">Kategori</label>
+                <label for="category" class="mb-1.5 block text-sm text-slate-500">Kategori</label>
                 <select
+                    id="category"
                     name="category"
                     onchange="this.form.submit()"
                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/15"
@@ -167,8 +175,9 @@
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm text-slate-500">Status stok</label>
+                <label for="status" class="mb-1.5 block text-sm text-slate-500">Status stok</label>
                 <select
+                    id="status"
                     name="status"
                     onchange="this.form.submit()"
                     class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/15"
@@ -349,10 +358,6 @@
             </button>
         </div>
     </form>
-    @else
-        <p class="mt-5 text-xs text-slate-400">
-            Hanya Staff Pembelian yang dapat mengubah reorder point.
-        </p>
     @endif
 
     <p class="mt-6 text-xs text-slate-400">Kuantitas mengikuti satuan setiap varian.</p>

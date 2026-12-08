@@ -54,6 +54,9 @@
           onChange: (dates) => this.start.set('maxDate', dates[0] || 'today'),
         });
 
+        this.start.altInput.id = 'filter-start';
+        this.end.altInput.id = 'filter-end';
+
         // Sinkronkan batas saat halaman dibuka dengan filter yang sudah terisi.
         if (this.$refs.start.value) this.end.set('minDate', this.$refs.start.value);
         if (this.$refs.end.value) this.start.set('maxDate', this.$refs.end.value);
@@ -61,13 +64,13 @@
     }">
 
     <div>
-      <label class="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">Tanggal mulai</label>
-      <input type="text" name="start" x-ref="start" value="{{ $filter['start'] }}" autocomplete="off">
+      <label for="filter-start" class="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">Tanggal mulai</label>
+      <input type="text" id="filter-start-raw" name="start" x-ref="start" value="{{ $filter['start'] }}" autocomplete="off">
     </div>
 
     <div>
-      <label class="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">Tanggal akhir</label>
-      <input type="text" name="end" x-ref="end" value="{{ $filter['end'] }}" autocomplete="off">
+      <label for="filter-end" class="mb-1.5 block text-xs font-medium text-gray-500 dark:text-gray-400">Tanggal akhir</label>
+      <input type="text" id="filter-end-raw" name="end" x-ref="end" value="{{ $filter['end'] }}" autocomplete="off">
     </div>
 
     <button type="submit"

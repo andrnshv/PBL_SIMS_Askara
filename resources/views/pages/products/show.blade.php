@@ -745,13 +745,13 @@
                 @csrf
                 @method('PATCH')
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Nama baru <span class="text-red-500">*</span></label>
-                    <input type="text" name="name" x-model="renameName" maxlength="255" required
+                    <label for="rename-name" class="mb-1 block text-sm font-medium text-gray-700">Nama baru <span class="text-red-500">*</span></label>
+                    <input type="text" id="rename-name" name="name" x-model="renameName" maxlength="255" required
                            class="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
                 </div>
                 <div>
-                    <label class="mb-1 block text-sm font-medium text-gray-700">Alasan (opsional)</label>
-                    <input type="text" name="reason" maxlength="255" placeholder="Contoh: koreksi salah ketik"
+                    <label for="rename-reason" class="mb-1 block text-sm font-medium text-gray-700">Alasan (opsional)</label>
+                    <input type="text" id="rename-reason" name="reason" maxlength="255" placeholder="Contoh: koreksi salah ketik"
                            class="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100">
                 </div>
                 <div class="flex justify-end gap-3">
