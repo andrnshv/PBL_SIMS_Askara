@@ -170,6 +170,7 @@ class MenuHelper
             'accurate-migration',
             'stock/opname',
             'sales/history',
+            'users',
         ];
 
         if (in_array($path, $prefixRoutes, true) && request()->is($path.'/*')) {
