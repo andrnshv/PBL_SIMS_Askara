@@ -37,3 +37,4 @@ Thumbs.db
 /docs/evidence/**/report/data/
 # HTML antara laporan akhir (dibangkitkan ulang oleh docs/report/build-report.mjs)
 /docs/report/laporan.html
+/docs/report/laporan-blackbox.html
