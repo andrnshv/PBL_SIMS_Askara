@@ -125,6 +125,7 @@
                     <input
                         type="text"
                         name="q"
+                        aria-label="Cari produk"
                         value="{{ request('q') }}"
                         placeholder="Cari nama produk, varian, atau SKU..."
                         class="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/15"
@@ -135,6 +136,7 @@
                 <div class="w-full lg:w-52">
                     <select
                         name="category"
+                        aria-label="Filter kategori"
                         class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/15"
                     >
                         <option value="">Semua Kategori</option>
@@ -154,6 +156,7 @@
                 <div class="w-full lg:w-36">
                     <select
                         name="per_page"
+                        aria-label="Jumlah data per halaman"
                         class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#4C8DF6] focus:ring-2 focus:ring-[#4C8DF6]/15"
                     >
                         <option value="10" {{ (int) $perPage === 10 ? 'selected' : '' }}>

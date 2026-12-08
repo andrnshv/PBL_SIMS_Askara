@@ -88,6 +88,7 @@
                                 {{-- Dropdown Trigger --}}
                                 <button
                                     type="button"
+                                    title="{{ $item['name'] }}"
                                     @click="toggleSubmenu(@js($itemKey))"
                                     :aria-expanded="isSubmenuOpen(@js($itemKey))"
                                     class="menu-item group w-full justify-center [.sidebar-expanded_&]:justify-start {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}"
@@ -146,6 +147,7 @@
                                 {{-- Regular Menu Item --}}
                                 <a
                                     href="{{ url($item['path']) }}"
+                                    title="{{ $item['name'] }}"
                                     @if ($isActive) aria-current="page" @endif
                                     class="menu-item group justify-center [.sidebar-expanded_&]:justify-start {{ $isActive ? 'menu-item-active' : 'menu-item-inactive' }}"
                                 >

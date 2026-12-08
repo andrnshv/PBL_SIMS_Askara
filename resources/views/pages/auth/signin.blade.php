@@ -13,11 +13,11 @@
                     {{-- Heading --}}
                     <div class="mb-5 sm:mb-8">
                         <h1 class="text-title-sm sm:text-title-md mb-2 font-semibold text-gray-800 dark:text-white/90">
-                            Sign In
+                            Masuk
                         </h1>
 
                         <p class="text-sm text-gray-500 dark:text-gray-400">
-                            Enter your email and password to sign in!
+                            Masukkan email dan kata sandi untuk masuk.
                         </p>
                     </div>
 
@@ -54,7 +54,7 @@
                                     id="email"
                                     name="email"
                                     value="{{ old('email') }}"
-                                    placeholder="info@gmail.com"
+                                    placeholder="nama@email.com"
                                     autocomplete="email"
                                     required
                                     autofocus
@@ -66,7 +66,7 @@
                             <div>
                                 <label for="password"
                                     class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
-                                    Password <span class="text-error-500">*</span>
+                                    Kata Sandi <span class="text-error-500">*</span>
                                 </label>
 
                                 <div x-data="{ showPassword: false }" class="relative">
@@ -74,7 +74,7 @@
                                         :type="showPassword ? 'text' : 'password'"
                                         id="password"
                                         name="password"
-                                        placeholder="Enter your password"
+                                        placeholder="Masukkan kata sandi"
                                         autocomplete="current-password"
                                         required
                                         class="shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 h-11 w-full rounded-lg border border-gray-300 bg-transparent py-2.5 pr-11 pl-4 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
@@ -83,7 +83,7 @@
                                     <button
                                         type="button"
                                         @click="showPassword = !showPassword"
-                                        :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                                        :aria-label="showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'"
                                         class="absolute top-1/2 right-4 z-10 -translate-y-1/2 cursor-pointer text-gray-500 dark:text-gray-400">
 
                                         {{-- Show password icon --}}
@@ -122,13 +122,10 @@
                                         @checked(old('remember'))
                                         class="mr-3 h-4 w-4 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900"
                                     />
-                                    Keep me logged in
+                                    Tetap masuk
                                 </label>
 
-                                <span class="text-sm text-gray-400"
-                                    title="Fitur reset password belum tersedia">
-                                    Forgot password?
-                                </span>
+                                <span class="text-sm text-gray-500">Lupa kata sandi? Hubungi admin.</span>
                             </div>
 
                             {{-- Submit --}}
@@ -136,7 +133,7 @@
                                 <button
                                     type="submit"
                                     class="bg-brand-500 shadow-theme-xs hover:bg-brand-600 flex w-full items-center justify-center rounded-lg px-4 py-3 text-sm font-medium text-white transition">
-                                    Sign In
+                                    Masuk
                                 </button>
                             </div>
 
@@ -186,7 +183,7 @@
                 <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2">
                     <span class="h-1.5 w-1.5 rounded-full bg-brand-500"></span>
                     <span class="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/75">
-                        Integrated Business System
+                        Sistem Bisnis Terintegrasi
                     </span>
                 </div>
 
@@ -208,7 +205,7 @@
                 </p>
 
                 <p class="mt-5 max-w-xs text-xs leading-6 text-white/45">
-                    Manage stock, products, and sales in one place.
+                    Kelola stok, produk, dan penjualan dalam satu tempat.
                 </p>
 
                 {{-- Bottom accent --}}
