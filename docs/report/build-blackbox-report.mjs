@@ -190,7 +190,7 @@ ${tbl('Lingkungan dan alat uji', ['Butir', 'Keterangan'], [
     ['Basis data uji', 'SQLite lokal (<code>database/e2e.sqlite</code>, <code>APP_ENV=e2e</code>). Basis data produksi (PostgreSQL) tidak digunakan dalam pengujian'],
     ['Alat uji', 'Playwright 1.56.1 dengan peramban Chromium, Node 24.21.0'],
     ['Versi kode Test 1', '<code>main@fce5a1d</code>'],
-    ['Versi kode Test 2', 'branch <code>qa/e2e-testing</code> pada commit <code>2ea3426</code>, setelah FIX-01 sampai dengan FIX-07'],
+    ['Versi kode Test 2', 'branch <code>qa/e2e-testing</code> pada commit <code>19c8bd4</code>, setelah FIX-01 sampai dengan FIX-07'],
     ['Waktu pelaksanaan', '6 Desember 2026. Test 1 pukul 17.37 sampai 17.53 WIB, Test 2 pukul 19.34 sampai 19.53 WIB'],
 ], 'kv')}
 ${sub('Akun Uji')}
@@ -383,13 +383,13 @@ ${tbl('Daftar temuan', ['ID', 'Temuan', 'Jenis', 'Keparahan', 'Test case'], [
 ], 'idc')}
 ${sub('Perbaikan yang Dilakukan')}
 ${tbl('Daftar perbaikan', ['ID', 'Temuan', 'Perbaikan', 'Berkas yang diubah', 'Commit', 'Hasil Test 2'], [
-    ['FIX-01', 'TMN-01', 'Penambahan modul Daftar Akun bagi Admin: melihat daftar, mengubah nama, email, dan peran, menonaktifkan, serta mengaktifkan kembali akun. Ditambah 8 pengujian PHPUnit', '<code>UserController.php</code>, <code>routes/web.php</code>, <code>pages/users/index.blade.php</code>, <code>pages/users/edit.blade.php</code>, <code>MenuHelper.php</code>', '<code>353fc68</code>', 'TC-033 s.d. TC-036 Pass'],
-    ['FIX-02', 'TMN-05', 'Nomor PO ditampilkan pada ringkasan detail penerimaan untuk semua peran', '<code>stock/receipt-show.blade.php</code>', '<code>a4fcd9c</code>', 'TC-103 Pass'],
-    ['FIX-03', 'TMN-06', 'Penghapusan 13 route template. Ditambah 1 pengujian PHPUnit', '<code>routes/web.php</code>', '<code>b508eab</code>', 'TC-196 Pass'],
-    ['FIX-04', 'TMN-02', 'Perubahan dokumen kebutuhan melalui CR-01 dan CR-02. Tidak ada perubahan kode', 'Dokumen 01, 04, 05', '<code>281f7a0</code>', 'TC-037 dan TC-167 Not Run'],
-    ['FIX-05', 'TMN-09', 'Pesan keberhasilan dan pesan galat ditampilkan pada dashboard', '<code>dashboard/ecommerce.blade.php</code>', '<code>a784302</code>', 'TC-001 Pass'],
-    ['FIX-06', 'TMN-08', 'Pesan galat pembatalan ditampilkan di halaman detail untuk transaksi yang sudah dibatalkan', '<code>sales/detail.blade.php</code>', '<code>5bd640c</code>', 'TC-118 Pass'],
-    ['FIX-07', 'TMN-08', 'Pesan dari server didahulukan pada baris reorder point dan ditampilkan pada bagian atas halaman', '<code>reorder/index.blade.php</code>', '<code>24c3940</code>', 'TC-142 dan TC-143 Pass'],
+    ['FIX-01', 'TMN-01', 'Penambahan modul Daftar Akun bagi Admin: melihat daftar, mengubah nama, email, dan peran, menonaktifkan, serta mengaktifkan kembali akun. Ditambah 8 pengujian PHPUnit', '<code>UserController.php</code>, <code>routes/web.php</code>, <code>pages/users/index.blade.php</code>, <code>pages/users/edit.blade.php</code>, <code>MenuHelper.php</code>', '<code>e91ecc6</code>', 'TC-033 s.d. TC-036 Pass'],
+    ['FIX-02', 'TMN-05', 'Nomor PO ditampilkan pada ringkasan detail penerimaan untuk semua peran', '<code>stock/receipt-show.blade.php</code>', '<code>9cdfae9</code>', 'TC-103 Pass'],
+    ['FIX-03', 'TMN-06', 'Penghapusan 13 route template. Ditambah 1 pengujian PHPUnit', '<code>routes/web.php</code>', '<code>48cdbf8</code>', 'TC-196 Pass'],
+    ['FIX-04', 'TMN-02', 'Perubahan dokumen kebutuhan melalui CR-01 dan CR-02. Tidak ada perubahan kode', 'Dokumen 01, 04, 05', '<code>44b4d12</code>', 'TC-037 dan TC-167 Not Run'],
+    ['FIX-05', 'TMN-09', 'Pesan keberhasilan dan pesan galat ditampilkan pada dashboard', '<code>dashboard/ecommerce.blade.php</code>', '<code>de3c7d1</code>', 'TC-001 Pass'],
+    ['FIX-06', 'TMN-08', 'Pesan galat pembatalan ditampilkan di halaman detail untuk transaksi yang sudah dibatalkan', '<code>sales/detail.blade.php</code>', '<code>5e83339</code>', 'TC-118 Pass'],
+    ['FIX-07', 'TMN-08', 'Pesan dari server didahulukan pada baris reorder point dan ditampilkan pada bagian atas halaman', '<code>reorder/index.blade.php</code>', '<code>ef204ad</code>', 'TC-142 dan TC-143 Pass'],
 ], 'idc fix')}
 <p>Setelah perbaikan, seluruh pengujian PHPUnit lulus (66 dari 66), bertambah dari 57 pengujian sebelum perbaikan.</p>
 ${sub('Keputusan Pemilik Proyek')}

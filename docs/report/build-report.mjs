@@ -100,7 +100,7 @@ ${table(['Atribut', 'Keterangan'], [
     ['Institusi', 'Jurusan Teknologi Informasi, D4 Sistem Informasi Bisnis, Politeknik Negeri Malang'],
     ['Dosen pengampu', 'Dr. Rakhmat Arianto, S.ST., M.Kom. (Penjaminan Mutu Perangkat Lunak); Pramana Yoga Saputra, S.Kom., M.MT. (Manajemen Proyek SI); Ade Ismail, S.Kom., M.Ti. (Pemrograman Web Lanjut)'],
     ['Tanggal pengujian', '6 Desember 2026 (Test 1: 17.37–17.53 WIB; Test 2: 19.34–19.53 WIB)'],
-    ['Versi kode diuji', '<code>main@fce5a1d</code> (Test 1) → branch <code>qa/e2e-testing</code> <code>2ea3426</code> (Test 2)'],
+    ['Versi kode diuji', '<code>main@fce5a1d</code> (Test 1) → branch <code>qa/e2e-testing</code> <code>19c8bd4</code> (Test 2)'],
     ['Status UAT', badge('BELUM DILAKUKAN', 'b-nr') + ' — ditunda atas keputusan pemilik proyek'],
 ], 'kv')}
 ${note('<b>Prinsip laporan.</b> Seluruh angka, hasil aktual, dan bukti berasal dari eksekusi nyata pada lingkungan uji terisolasi (SQLite, <code>APP_ENV=e2e</code>). Basis data produksi (Supabase/PostgreSQL) tidak disentuh. Tidak ada hasil, bukti, atau responden yang dikarang. Penyusunan script dan dokumen dibantu asisten AI (Claude Code); seluruh hasil ditinjau tim.')}
@@ -264,16 +264,16 @@ ${table(['ID', 'Temuan', 'Jenis', 'Severity', 'Prioritas', 'Penyelesaian'], TMN.
 ${note('Beberapa temuan audit kode sebelumnya <b>tidak terbukti</b> pada <code>fce5a1d</code> (impor <code>0.500</code>, harga pokok saat merge/void, pembatalan setelah merge, rate limit login, <code>SetLocale</code>). Temuan hanya dilaporkan bila terbukti melalui eksekusi.')}`);
 
 const FIXES = [
-    ['FIX-01', 'TC-033–036', 'Modul Daftar Akun (Admin): lihat, ubah nama/email/peran, nonaktifkan, aktifkan kembali; 8 test PHPUnit', 'UserController (baru), routes, views users/*, MenuHelper', '353fc68'],
-    ['FIX-02', 'TC-103', 'Nomor PO tampil di ringkasan penerimaan untuk semua peran', 'stock/receipt-show.blade.php', 'a4fcd9c'],
-    ['FIX-03', 'TC-196', 'Hapus 13 route template; 1 test PHPUnit', 'routes/web.php', 'b508eab'],
-    ['FIX-04', 'TC-167, TC-037', 'Perubahan dokumen: CR-01 (merge oleh Admin), CR-02 (AKUN-005 bukan kebutuhan)', 'docs 01, 04, 05', '281f7a0'],
-    ['FIX-05', 'TC-001', 'Render pesan flash di dashboard', 'dashboard/ecommerce.blade.php', 'a784302'],
-    ['FIX-06', 'TC-118', 'Galat pembatalan tampil di luar modal', 'sales/detail.blade.php', '5bd640c'],
-    ['FIX-07', 'TC-142, TC-143', 'Pesan server reorder point didahulukan dan tampil di banner', 'reorder/index.blade.php', '24c3940'],
+    ['FIX-01', 'TC-033–036', 'Modul Daftar Akun (Admin): lihat, ubah nama/email/peran, nonaktifkan, aktifkan kembali; 8 test PHPUnit', 'UserController (baru), routes, views users/*, MenuHelper', 'e91ecc6'],
+    ['FIX-02', 'TC-103', 'Nomor PO tampil di ringkasan penerimaan untuk semua peran', 'stock/receipt-show.blade.php', '9cdfae9'],
+    ['FIX-03', 'TC-196', 'Hapus 13 route template; 1 test PHPUnit', 'routes/web.php', '48cdbf8'],
+    ['FIX-04', 'TC-167, TC-037', 'Perubahan dokumen: CR-01 (merge oleh Admin), CR-02 (AKUN-005 bukan kebutuhan)', 'docs 01, 04, 05', '44b4d12'],
+    ['FIX-05', 'TC-001', 'Render pesan flash di dashboard', 'dashboard/ecommerce.blade.php', 'de3c7d1'],
+    ['FIX-06', 'TC-118', 'Galat pembatalan tampil di luar modal', 'sales/detail.blade.php', '5e83339'],
+    ['FIX-07', 'TC-142, TC-143', 'Pesan server reorder point didahulukan dan tampil di banner', 'reorder/index.blade.php', 'ef204ad'],
 ];
 const sec11 = section(11, 'Tahapan Perbaikan', `
-<p>Urutan: Major prioritas tinggi → Minor → Trivial (tidak ada Critical). Satu FIX satu commit di branch lokal <code>qa/e2e-testing</code> (tidak di-push). Laravel Boost dipasang sebelum perubahan kode pertama sesuai <code>CLAUDE.md</code>.</p>
+<p>Urutan: Major prioritas tinggi → Minor → Trivial (tidak ada Critical). Satu FIX satu commit di branch <code>qa/e2e-testing</code>. Laravel Boost dipasang sebelum perubahan kode pertama sesuai <code>CLAUDE.md</code>.</p>
 ${table(['ID FIX', 'ID TC', 'Perbaikan', 'File diubah', 'Commit', 'Status'], FIXES.map((f) => [f[0], f[1], f[2], md(f[3]), `<code>${f[4]}</code>`, badge('Terverifikasi', 'b-pass')]))}
 ${table(['Keputusan pemilik proyek', 'Isi'], [
     ['CR-01', 'FR-06: penggabungan item duplikat dilakukan langsung oleh Admin; alur pengajuan Staff Gudang dihapus dari Use Case'],
@@ -384,7 +384,7 @@ ${table(['Berkas / Commit', 'Isi'], [
     ['<code>docs/10_Traceability_Matrix.md</code>', 'Traceability matrix'],
     ['<code>docs/evidence/test-1</code>, <code>test-2</code>', 'results.json, summary, laporan HTML, screenshot, PDF ekspor, log, PHPUnit'],
     ['<code>tests/e2e/</code>, <code>playwright.config.js</code>', '19 berkas spesifikasi Playwright, helper, fixture, alat ringkasan'],
-    ['<code>abc297f</code> … <code>88d08a9</code>', 'Riwayat commit lokal branch <code>qa/e2e-testing</code> (infrastruktur, Boost, FIX-01 s.d. FIX-07, laporan)'],
+    ['<code>498b52b</code> … <code>6fdc880</code>', 'Riwayat commit lokal branch <code>qa/e2e-testing</code> (infrastruktur, Boost, FIX-01 s.d. FIX-07, laporan)'],
 ])}`);
 
 // ------------------------------------------------------------------ HTML

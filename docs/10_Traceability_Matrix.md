@@ -75,13 +75,13 @@ Catatan:
 
 | ID FIX | Commit | Temuan | ID TC (Test 1) | ID RT (Test 2) | Hasil Retest |
 |---|---|---|---|---|---|
-| FIX-01 | `353fc68` | TMN-01 | TC-033, TC-034, TC-035, TC-036 | RT-033, RT-034, RT-035, RT-036 | TC-033: Pass; TC-034: Pass; TC-035: Pass; TC-036: Pass |
-| FIX-02 | `a4fcd9c` | TMN-05 | TC-103 | RT-103 | TC-103: Pass |
-| FIX-03 | `b508eab` | TMN-06 | TC-196 | RT-196 | TC-196: Pass |
-| FIX-04 | `281f7a0` | TMN-02; TMN-01 (bagian AKUN-005) | TC-037, TC-167 | RT-037, RT-167 | TC-037: Not Run; TC-167: Not Run |
-| FIX-05 | `a784302` | TMN-09 | TC-001 | RT-001 | TC-001: Pass |
-| FIX-06 | `5bd640c` | TMN-08 | TC-118 | RT-118 | TC-118: Pass |
-| FIX-07 | `24c3940` | TMN-08 | TC-142, TC-143 | RT-142, RT-143 | TC-142: Pass; TC-143: Pass |
+| FIX-01 | `e91ecc6` | TMN-01 | TC-033, TC-034, TC-035, TC-036 | RT-033, RT-034, RT-035, RT-036 | TC-033: Pass; TC-034: Pass; TC-035: Pass; TC-036: Pass |
+| FIX-02 | `9cdfae9` | TMN-05 | TC-103 | RT-103 | TC-103: Pass |
+| FIX-03 | `48cdbf8` | TMN-06 | TC-196 | RT-196 | TC-196: Pass |
+| FIX-04 | `44b4d12` | TMN-02; TMN-01 (bagian AKUN-005) | TC-037, TC-167 | RT-037, RT-167 | TC-037: Not Run; TC-167: Not Run |
+| FIX-05 | `de3c7d1` | TMN-09 | TC-001 | RT-001 | TC-001: Pass |
+| FIX-06 | `5e83339` | TMN-08 | TC-118 | RT-118 | TC-118: Pass |
+| FIX-07 | `ef204ad` | TMN-08 | TC-142, TC-143 | RT-142, RT-143 | TC-142: Pass; TC-143: Pass |
 
 ## 5. Matriks Lengkap
 

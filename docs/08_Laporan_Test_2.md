@@ -7,7 +7,7 @@
 | ID Dokumen | PRJ-01 / Dokumen 08 |
 | Tahap | ST-04 — Test 2 (retest seluruh test case) |
 | Tanggal eksekusi | 6 Desember 2026, 19.34–19.53 WIB (durasi 18 menit 56 detik) |
-| Versi kode | branch `qa/e2e-testing` commit `2ea3426` = `main@fce5a1d` + FIX-01 s.d. FIX-07 |
+| Versi kode | branch `qa/e2e-testing` commit `19c8bd4` = `main@fce5a1d` + FIX-01 s.d. FIX-07 |
 | Lingkungan | Sama dengan Test 1: Windows 11, PHP 8.3.30, Laravel 13.36.0, Node 24.21.0, `@playwright/test` 1.56.1 (Chromium), SQLite `APP_ENV=e2e` |
 | Acuan | `05_Test_Case.md` v1.1 (202 test case — Langkah dan Hasil yang Diharapkan **tidak diubah** sejak Test 1) |
 | Bukti | `docs/evidence/test-2/` |
