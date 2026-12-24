@@ -1,58 +1,106 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SIMS Askara
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistem Informasi Manajemen Stok dan Penjualan untuk PT Askara Mulia Sejahtera. Aplikasi web ini mencatat stok per varian produk, penjualan, pembelian, dan penerimaan barang di satu tempat, lengkap dengan riwayat setiap perubahan stok.
 
-## About Laravel
+Proyek PBL Kelompok 5, Kelas SIB-3G, D4 Sistem Informasi Bisnis, Politeknik Negeri Malang, 2026.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Produk dan varian:** kelola data, ubah nama dengan riwayat, dan gabungkan varian ganda.
+- **Penjualan:** transaksi dengan pajak dan pembulatan, riwayat, serta pembatalan yang mengembalikan stok.
+- **Pembelian:** supplier, purchase order, dan penerimaan barang (penuh atau sebagian).
+- **Stok:** daftar stok, riwayat pergerakan, stok opname, dan batas pemesanan ulang (reorder point).
+- **Notifikasi email:** stok habis, perlu dipesan ulang, dan stok masuk.
+- **Laporan PDF:** penjualan, pergerakan stok, opname, purchase order, dan bukti penerimaan.
+- **Migrasi Accurate:** impor CSV, pemetaan ke varian, dan verifikasi.
+- **Akun:** empat peran dengan hak akses berbeda.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Teknologi
 
-## Learning Laravel
+Laravel 13 (PHP 8.3), Blade, Alpine.js, Tailwind CSS 4, Vite, PostgreSQL dan Storage di Supabase, Resend, DomPDF, PHPUnit, dan Playwright.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Menjalankan di komputer sendiri
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Cara ini memakai SQLite, jadi tidak memerlukan akun Supabase atau Resend.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+**Yang dibutuhkan:** Git, PHP 8.3 atau lebih baru (dengan ekstensi `pdo_sqlite`, `mbstring`, `dom`, dan `gd`), Composer 2, dan Node.js 22.
 
-## Agentic Development
+1. Unduh kode dan masuk ke foldernya.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+   ```java
+   git clone https://github.com/andrnshv/PBL_SIMS_Askara.git
+   cd PBL_SIMS_Askara
+   ```
+
+   Untuk versi yang dikumpulkan pada Milestone 3, jalankan juga `git checkout milestone-3`.
+
+2. Pasang dependensi, buat `.env`, siapkan basis data, dan bangun tampilan.
+
+   ```bash
+   composer setup
+   ```
+
+3. Buat akun uji.
+
+   ```bash
+   php artisan db:seed --class=E2eSeeder --env=e2e
+   ```
+
+4. Jalankan aplikasi, lalu buka <http://localhost:8000>.
+
+   ```bash
+   php artisan serve
+   ```
+
+Basis data awal belum berisi produk. Masuk sebagai Admin untuk menambah produk dan varian, lalu catat stok lewat menu stok masuk.
+
+> `composer setup` menjalankan migration ke basis data yang tertulis di `.env`. Jika `.env` sudah ada dan mengarah ke Supabase, jangan jalankan perintah ini.
+
+## Akun uji
+
+Akun berikut hanya ada di basis data lokal yang dibuat pada langkah 3. Kata sandi semuanya `password123`.
+
+| Peran | Email | Akses utama |
+|---|---|---|
+| Admin | `admin@test.com` | Semua fitur, termasuk produk, penggabungan varian, dan akun |
+| Staff Gudang | `gudang@test.com` | Stok masuk, stok opname, ubah nama produk, migrasi Accurate |
+| Staff Penjualan | `penjualan@test.com` | Transaksi, riwayat, dan pembatalan penjualan |
+| Staff Pembelian | `pembelian@test.com` | Supplier, purchase order, penerimaan barang, reorder point |
+
+Seeder menolak berjalan pada basis data selain SQLite, sehingga akun uji ini tidak bisa masuk ke basis data Supabase.
+
+## Memakai Supabase dan Resend
+
+Isi nilai berikut di `.env`. Penjelasan tiap baris ada di `.env.example`.
+
+| Kebutuhan | Variabel |
+|---|---|
+| Basis data PostgreSQL | `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE` |
+| Foto varian | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` |
+| Email | `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` |
+
+PHP juga memerlukan ekstensi `pdo_pgsql`. Jalankan `php artisan migrate` hanya untuk basis data baru yang masih kosong.
+
+## Pengujian
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Tes ini memakai SQLite di memori, jadi tidak menyentuh basis data di `.env`. Skenario Playwright ada di `tests/e2e`, sedangkan dokumen dan bukti pengujiannya ada di `docs`.
 
-## Contributing
+## Struktur folder
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Folder | Isi |
+|---|---|
+| `app/Http/Controllers` | Alur tiap modul |
+| `app/Support` | Impor Accurate, notifikasi stok, dan Supabase Storage |
+| `database` | Migration dan seeder |
+| `resources/views` | Halaman, komponen, email, dan templat PDF |
+| `routes/web.php` | Alamat halaman dan hak akses per peran |
+| `tests` | Tes PHPUnit dan Playwright |
+| `docs` | Dokumen dan bukti pengujian |
 
-## Code of Conduct
+## Tim
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Andrian Sheva Azhar Faizal, Anindya Naura Putri Azzahra, Muchammad Nabil Haykal Widarto, Nafilah Firyal Hana, dan Narendra Daniswara Alamsyah.
